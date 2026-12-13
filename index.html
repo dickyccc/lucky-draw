@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LuminaDraw — 交換禮物大配對</title>
+  <title>ChristmasDrawing — 聖誕交換禮物大配對</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,7 @@
   <style>
     body {
       font-family: 'Noto Sans HK', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: radial-gradient(circle at top, #1e1b4b 0%, #090d16 55%, #05070d 100%);
+      background: radial-gradient(circle at top, #1b3b2b 0%, #090d16 55%, #05070d 100%);
       color: #f8fafc;
       min-height: 100vh;
     }
@@ -38,43 +38,74 @@
   </style>
 </head>
 <body class="antialiased selection:bg-amber-400 selection:text-slate-950">
+  <!-- 背景飄雪畫布 + 彩帶畫布 -->
+  <canvas id="snowCanvas" class="fixed inset-0 pointer-events-none z-10"></canvas>
   <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
   <header class="sticky top-0 z-30 glass border-b border-white/10">
     <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-amber-400 via-pink-500 to-indigo-500 flex items-center justify-center text-xl shadow-lg shadow-pink-500/20">
-          🎁
+        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-400 to-emerald-500 flex items-center justify-center text-xl shadow-lg shadow-rose-500/20">
+          🎄
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-white">LuminaDraw</h1>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-white">ChristmasDrawing</h1>
             <span id="syncBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
               ☁️ 雲端連線中
             </span>
+            <span id="hostBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 font-bold">
+              👑 你係房主
+            </span>
           </div>
-          <p class="text-xs text-slate-400">交換禮物願望詞語大配對</p>
+          <p class="text-xs text-slate-400">聖誕交換禮物願望詞語大配對</p>
         </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
+        <button id="toggleSnowBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 text-xs sm:text-sm transition cursor-pointer">
+          ❄️ 落雪中
+        </button>
         <button id="roomCodeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-mono font-bold text-amber-300 transition cursor-pointer" title="撳入去轉房號">
           房號：<span id="roomCodeText">----</span>
         </button>
         <button id="copyLinkBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-400/20 transition cursor-pointer">
           🔗 複製邀請 Link
         </button>
-        <button id="toggleWordsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm text-slate-200 transition cursor-pointer">
+        <!-- 以下兩個掣淨係房主先會見到 -->
+        <button id="toggleWordsBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-amber-400/40 text-xs sm:text-sm text-amber-200 transition cursor-pointer">
           🙈 詞語保密中
         </button>
-        <button id="resetRoomBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs sm:text-sm transition cursor-pointer">
+        <button id="resetRoomBtn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/30 text-rose-200 text-xs sm:text-sm transition cursor-pointer">
           重開一局
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-6xl mx-auto px-4 py-6 space-y-6">
+  <main class="relative z-20 max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- 聖誕倒數 + 派對小貼士橫幅 -->
+    <section class="glass rounded-2xl p-4 border border-rose-400/25 bg-gradient-to-r from-rose-950/40 via-slate-900/70 to-emerald-950/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-start sm:items-center gap-3">
+        <span class="text-2xl shrink-0">🎅</span>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30">
+              聖誕派對小貼士
+            </span>
+            <span id="xmasCountdown" class="text-xs font-medium text-amber-300"></span>
+          </div>
+          <p id="partyTipText" class="text-xs sm:text-sm text-slate-200 mt-1">
+            💡 寫詞語嗰陣可以寫「一個風格＋一個用途＋一個彩蛋」，例如「復古、桌面、唔準買杯」，收禮物即刻多好多驚喜！
+          </p>
+        </div>
+      </div>
+      <button id="nextTipBtn" type="button" class="self-start sm:self-center shrink-0 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs text-slate-200 transition cursor-pointer">
+        換一條貼士 🔄
+      </button>
+    </section>
+
+    <!-- 步驟進度條 -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div id="step1Card" class="glass rounded-2xl p-4 border-2 border-amber-400/60 flex items-center gap-3.5">
         <div class="w-9 h-9 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">1</div>
@@ -84,10 +115,10 @@
         </div>
       </div>
       <div id="step2Card" class="glass rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 opacity-85">
-        <div class="w-9 h-9 rounded-full bg-indigo-500/30 text-indigo-200 border border-indigo-400/40 font-black flex items-center justify-center shrink-0">2</div>
+        <div class="w-9 h-9 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 font-black flex items-center justify-center shrink-0">2</div>
         <div>
-          <div class="font-bold text-sm sm:text-base text-white">第二步：大配對＋抽自己要買嘅對象同詞語</div>
-          <div class="text-xs text-slate-300">齊人後一鍵配對，再各自撳轉盤睇你要送畀邊個！</div>
+          <div class="font-bold text-sm sm:text-base text-white">第二步：房主大配對＋各自抽自己嘅送禮任務</div>
+          <div class="text-xs text-slate-300">齊人後由房主撳配對，再各自撳轉盤睇你要送畀邊個！</div>
         </div>
       </div>
     </section>
@@ -96,8 +127,8 @@
       <div class="lg:col-span-5 space-y-6">
         <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl">
           <div class="flex items-center justify-between gap-2 mb-4">
-            <h2 class="font-bold text-lg text-white">✍️ 我想收咩禮物？（三個詞語）</h2>
-            <button id="randomIdeaBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-200 border border-indigo-400/30 transition cursor-pointer">
+            <h2 class="font-bold text-lg text-white">🎁 我想收咩聖誕禮物？（三個詞語）</h2>
+            <button id="randomIdeaBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 transition cursor-pointer">
               🎲 隨機靈感
             </button>
           </div>
@@ -116,14 +147,14 @@
                   class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-sm" />
               </div>
               <div>
-                <label for="word2Input" class="block text-xs font-medium text-pink-300 mb-1">詞語 2</label>
+                <label for="word2Input" class="block text-xs font-medium text-rose-300 mb-1">詞語 2</label>
                 <input id="word2Input" type="text" maxlength="14" required placeholder="例如：保暖"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-pink-400 text-sm" />
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-rose-400 text-sm" />
               </div>
               <div>
-                <label for="word3Input" class="block text-xs font-medium text-cyan-300 mb-1">詞語 3</label>
+                <label for="word3Input" class="block text-xs font-medium text-emerald-300 mb-1">詞語 3</label>
                 <input id="word3Input" type="text" maxlength="14" required placeholder="例如：搞笑"
-                  class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400 text-sm" />
+                  class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-sm" />
               </div>
             </div>
 
@@ -132,7 +163,7 @@
               <div id="quickChips" class="flex flex-wrap gap-1.5"></div>
             </div>
 
-            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 hover:brightness-105 text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-pink-500/20 transition cursor-pointer">
+            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 hover:brightness-105 text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-rose-500/20 transition cursor-pointer">
               🚀 交低我嘅三個禮物詞語
             </button>
           </form>
@@ -158,9 +189,13 @@
               <h2 class="font-bold text-lg sm:text-xl text-white">🎰 抽自己要買嘅禮物對象同詞語</h2>
               <p class="text-xs sm:text-sm text-slate-300 mt-0.5">最少要 2 個人先可以配對，保證冇人會抽中自己！</p>
             </div>
-            <button id="startPairingBtn" type="button" class="px-4 py-2.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm shadow-lg shadow-indigo-500/25 transition cursor-pointer">
+            <!-- 淨係房主先見到「開始大配對」掣，其他人見到等待房主提示 -->
+            <button id="startPairingBtn" type="button" class="hidden px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 transition cursor-pointer">
               ✨ 齊人！開始大配對
             </button>
+            <span id="guestWaitPairingHint" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800/90 text-slate-300 border border-white/10">
+              ⏳ 等緊房主撳開始大配對...
+            </span>
           </div>
 
           <div class="bg-slate-950/75 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-5">
@@ -168,7 +203,7 @@
               <div class="sm:col-span-2">
                 <label for="buyerSelect" class="block text-xs font-medium text-slate-300 mb-1.5">揀返你係邊位（你要買禮物送畀人）：</label>
                 <select id="buyerSelect" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900 border border-white/15 text-white text-sm focus:outline-none focus:border-amber-400">
-                  <option value="">-- 請先加入玩家並完成大配對 --</option>
+                  <option value="">-- 請先加入玩家並等房主大配對 --</option>
                 </select>
               </div>
               <button id="spinDrawBtn" type="button" disabled class="w-full py-2.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm transition cursor-pointer disabled:cursor-not-allowed">
@@ -185,7 +220,7 @@
               </div>
             </div>
 
-            <div id="resultBox" class="hidden pop-in rounded-2xl bg-gradient-to-br from-indigo-950/90 via-slate-900 to-pink-950/70 border border-amber-400/40 p-5 space-y-4">
+            <div id="resultBox" class="hidden pop-in rounded-2xl bg-gradient-to-br from-emerald-950/90 via-slate-900 to-rose-950/70 border border-amber-400/40 p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300">
                   🎯 你的送禮任務
@@ -259,7 +294,7 @@
       cloudEnabled = false;
     }
 
-    const QUICK_TAGS = ["實用", "保暖", "搞笑", "香噴噴", "文青", "打機必備", "甜食控", "高顏值", "減壓", "神秘"];
+    const QUICK_TAGS = ["實用", "保暖", "搞笑", "香噴噴", "文青", "打機必備", "甜食控", "高顏值", "減壓", "聖誕氣氛"];
     const RANDOM_SETS = [
       ["實用", "保暖", "唔伏"],
       ["搞笑", "浮誇", "打卡"],
@@ -268,10 +303,33 @@
       ["文青", "簡約", "桌面"],
       ["打機必備", "酷炫", "爽快"]
     ];
+    const PARTY_TIPS = [
+      "💡 寫詞語嗰陣可以寫「一個風格＋一個用途＋一個彩蛋」，例如「復古、桌面、唔準買杯」，收禮物即刻多好多驚喜！",
+      "🎁 派對拆禮物小玩法：拆完禮物要估下對方寫咗邊三個詞語，估中全場敬飲一杯！",
+      "🏷️ 記得喺禮物盒外面寫低「收禮人個名」，但千祈唔好寫送禮人自己個名，保持神秘感！",
+      "💳 買禮物之前不妨先喺群組夾好預算範圍（例如 $100 - $200），大家買得輕鬆又唔會失預算。",
+      "📸 拆禮物嗰刻記得叫朋友幫手錄影低收禮人見到份禮物嘅第一反應，全晚最爆笑通常就係呢一秒！"
+    ];
+
+    function getDeviceId() {
+      const key = "christmasdrawing_device_id";
+      let id = "";
+      try {
+        id = localStorage.getItem(key) || "";
+        if (!id) {
+          id = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
+          localStorage.setItem(key, id);
+        }
+      } catch (e) {
+        id = `dev_${Math.random().toString(36).slice(2, 9)}`;
+      }
+      return id;
+    }
+    const myDeviceId = getDeviceId();
 
     function generateRoomCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "GIFT-";
+      let code = "XMAS-";
       for (let i = 0; i < 4; i++) {
         code += chars[Math.floor(Math.random() * chars.length)];
       }
@@ -280,14 +338,17 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     let roomCode = (urlParams.get("room") || "").trim().toUpperCase();
+    let createdNewRoomHere = false;
     if (!roomCode) {
       roomCode = generateRoomCode();
+      createdNewRoomHere = true;
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.set("room", roomCode);
       window.history.replaceState({}, "", nextUrl.toString());
     }
 
     let state = {
+      hostDeviceId: createdNewRoomHere ? myDeviceId : "",
       players: [],
       pairings: {},
       revealedBy: {}
@@ -297,10 +358,16 @@
     let isSpinning = false;
     let currentViewedBuyerId = "";
     let unsubscribeSnapshot = null;
-    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(`luminadraw_${roomCode}`) : null;
+    let tipIndex = 0;
+    const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(`christmasdrawing_${roomCode}`) : null;
+
+    function isHost() {
+      return !!state.hostDeviceId && state.hostDeviceId === myDeviceId;
+    }
 
     const roomCodeText = document.getElementById("roomCodeText");
     const syncBadge = document.getElementById("syncBadge");
+    const hostBadge = document.getElementById("hostBadge");
     const wishForm = document.getElementById("wishForm");
     const playerNameInput = document.getElementById("playerNameInput");
     const word1Input = document.getElementById("word1Input");
@@ -311,6 +378,7 @@
     const playerCount = document.getElementById("playerCount");
     const pairStatusBadge = document.getElementById("pairStatusBadge");
     const startPairingBtn = document.getElementById("startPairingBtn");
+    const guestWaitPairingHint = document.getElementById("guestWaitPairingHint");
     const buyerSelect = document.getElementById("buyerSelect");
     const spinDrawBtn = document.getElementById("spinDrawBtn");
     const slotTargetLabel = document.getElementById("slotTargetLabel");
@@ -323,7 +391,32 @@
     const progressGrid = document.getElementById("progressGrid");
     const revealedProgress = document.getElementById("revealedProgress");
     const toggleWordsBtn = document.getElementById("toggleWordsBtn");
+    const resetRoomBtn = document.getElementById("resetRoomBtn");
     const toastEl = document.getElementById("toast");
+    const partyTipText = document.getElementById("partyTipText");
+    const xmasCountdown = document.getElementById("xmasCountdown");
+
+    function updateXmasCountdown() {
+      const now = new Date();
+      const currentYear = now.getFullYear();
+      let xmas = new Date(currentYear, 11, 25, 0, 0, 0);
+      if (now.getMonth() === 11 && now.getDate() > 25) {
+        xmas = new Date(currentYear + 1, 11, 25, 0, 0, 0);
+      }
+      const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.round((xmas - startOfToday) / (1000 * 60 * 60 * 24));
+      if (diffDays === 0) {
+        xmasCountdown.textContent = "🎄 今日就係聖誕節啦！Merry Christmas！";
+      } else {
+        xmasCountdown.textContent = `⏳ 距離聖誕節仲有 ${diffDays} 日`;
+      }
+    }
+    updateXmasCountdown();
+
+    document.getElementById("nextTipBtn").addEventListener("click", () => {
+      tipIndex = (tipIndex + 1) % PARTY_TIPS.length;
+      partyTipText.textContent = PARTY_TIPS[tipIndex];
+    });
 
     function showToast(msg) {
       toastEl.textContent = msg;
@@ -337,7 +430,7 @@
     }
 
     function localStorageKey() {
-      return `luminadraw_room_${roomCode}`;
+      return `christmasdrawing_room_${roomCode}`;
     }
 
     function saveLocal() {
@@ -353,6 +446,7 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           state = {
+            hostDeviceId: parsed.hostDeviceId || (createdNewRoomHere ? myDeviceId : ""),
             players: Array.isArray(parsed.players) ? parsed.players : [],
             pairings: parsed.pairings && typeof parsed.pairings === "object" ? parsed.pairings : {},
             revealedBy: parsed.revealedBy && typeof parsed.revealedBy === "object" ? parsed.revealedBy : {}
@@ -362,6 +456,9 @@
     }
 
     async function persistState() {
+      if (!state.hostDeviceId) {
+        state.hostDeviceId = myDeviceId;
+      }
       saveLocal();
       if (cloudEnabled && db) {
         try {
@@ -389,15 +486,23 @@
       renderAll();
 
       if (!cloudEnabled || !db) {
+        if (!state.hostDeviceId) state.hostDeviceId = myDeviceId;
         syncBadge.textContent = "💻 本機分頁模式";
+        renderAll();
         return;
       }
 
       const roomRef = doc(db, "giftRooms", roomCode);
       try {
         const snap = await getDoc(roomRef);
-        if (!snap.exists() && state.players.length > 0) {
+        if (!snap.exists()) {
+          state.hostDeviceId = myDeviceId;
           await setDoc(roomRef, { ...state, updatedAt: Date.now() });
+        } else {
+          const existing = snap.data();
+          if (!existing.hostDeviceId) {
+            await setDoc(roomRef, { ...existing, hostDeviceId: myDeviceId, updatedAt: Date.now() });
+          }
         }
       } catch (e) {}
 
@@ -407,10 +512,14 @@
           if (docSnap.exists()) {
             const data = docSnap.data();
             state = {
+              hostDeviceId: data.hostDeviceId || state.hostDeviceId || "",
               players: Array.isArray(data.players) ? data.players : [],
               pairings: data.pairings && typeof data.pairings === "object" ? data.pairings : {},
               revealedBy: data.revealedBy && typeof data.revealedBy === "object" ? data.revealedBy : {}
             };
+            if (!isHost()) {
+              showWordsInList = false;
+            }
             saveLocal();
             renderAll();
           }
@@ -429,6 +538,7 @@
       channel.onmessage = (ev) => {
         if (ev.data && ev.data.type === "sync" && ev.data.data) {
           state = ev.data.data;
+          if (!isHost()) showWordsInList = false;
           renderAll();
         }
       };
@@ -471,18 +581,69 @@
       } catch (e) {}
     }
 
+    const snowCanvas = document.getElementById("snowCanvas");
+    const sCtx = snowCanvas.getContext("2d");
     const confettiCanvas = document.getElementById("confettiCanvas");
     const cCtx = confettiCanvas.getContext("2d");
+    let snowflakes = [];
+    let snowEnabled = true;
     let particles = [];
-    function resizeCanvas() {
+
+    function resizeCanvases() {
+      snowCanvas.width = window.innerWidth;
+      snowCanvas.height = window.innerHeight;
       confettiCanvas.width = window.innerWidth;
       confettiCanvas.height = window.innerHeight;
     }
-    window.addEventListener("resize", resizeCanvas);
-    resizeCanvas();
+    window.addEventListener("resize", resizeCanvases);
+    resizeCanvases();
+
+    function initSnow() {
+      const count = Math.min(90, Math.floor(window.innerWidth / 14));
+      snowflakes = Array.from({ length: count }, () => ({
+        x: Math.random() * snowCanvas.width,
+        y: Math.random() * snowCanvas.height,
+        r: 1.2 + Math.random() * 2.8,
+        vy: 0.5 + Math.random() * 1.3,
+        vx: (Math.random() - 0.5) * 0.5,
+        alpha: 0.35 + Math.random() * 0.55,
+        phase: Math.random() * Math.PI * 2
+      }));
+    }
+    initSnow();
+
+    function renderSnow() {
+      sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+      if (snowEnabled) {
+        snowflakes.forEach((f) => {
+          f.phase += 0.015;
+          f.x += f.vx + Math.sin(f.phase) * 0.35;
+          f.y += f.vy;
+          if (f.y > snowCanvas.height + 6) {
+            f.y = -6;
+            f.x = Math.random() * snowCanvas.width;
+          }
+          if (f.x > snowCanvas.width + 6) f.x = -6;
+          if (f.x < -6) f.x = snowCanvas.width + 6;
+
+          sCtx.beginPath();
+          sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          sCtx.fillStyle = `rgba(255, 255, 255, ${f.alpha})`;
+          sCtx.fill();
+        });
+      }
+      requestAnimationFrame(renderSnow);
+    }
+    requestAnimationFrame(renderSnow);
+
+    const toggleSnowBtn = document.getElementById("toggleSnowBtn");
+    toggleSnowBtn.addEventListener("click", () => {
+      snowEnabled = !snowEnabled;
+      toggleSnowBtn.textContent = snowEnabled ? "❄️ 落雪中" : "☁️ 停雪";
+    });
 
     function launchConfetti() {
-      const colors = ["#fbbf24", "#f472b6", "#38bdf8", "#a78bfa", "#34d399"];
+      const colors = ["#fbbf24", "#fb7185", "#34d399", "#38bdf8", "#f8fafc"];
       particles = Array.from({ length: 85 }, () => ({
         x: Math.random() * confettiCanvas.width,
         y: -20 - Math.random() * 100,
@@ -610,7 +771,12 @@
       return map;
     }
 
+    // 淨係房主先可以撳「開始大配對」
     startPairingBtn.addEventListener("click", async () => {
+      if (!isHost()) {
+        showToast("淨係房主先可以開始大配對喎！");
+        return;
+      }
       if (state.players.length < 2) {
         showToast("至少要有 2 個人先可以大配對喎！");
         return;
@@ -692,7 +858,7 @@
       const buyer = state.players.find((p) => p.id === currentViewedBuyerId);
       const receiver = buyer ? state.players.find((p) => p.id === state.pairings[buyer.id]) : null;
       if (!buyer || !receiver) return;
-      const text = `【交換禮物任務】我（${buyer.name}）要送畀 ${receiver.name}，佢想要嘅三個詞語係：${receiver.words.join("、")}`;
+      const text = `【ChristmasDrawing 交換禮物任務】我（${buyer.name}）要送畀 ${receiver.name}，佢想要嘅三個詞語係：${receiver.words.join("、")}`;
       navigator.clipboard?.writeText(text);
       showToast("已複製任務備忘！");
     });
@@ -718,7 +884,12 @@
       spinDrawBtn.disabled = isSpinning || !hasPairing || !buyerSelect.value;
     }
 
+    // 淨係房主先可以切換公開詞語
     toggleWordsBtn.addEventListener("click", () => {
+      if (!isHost()) {
+        showToast("淨係房主先可以公開全房詞語喎！");
+        return;
+      }
       showWordsInList = !showWordsInList;
       toggleWordsBtn.textContent = showWordsInList ? "👀 顯示緊詞語" : "🙈 詞語保密中";
       renderPlayerList();
@@ -731,11 +902,13 @@
     });
 
     document.getElementById("roomCodeBtn").addEventListener("click", () => {
-      const input = prompt("輸入你想加入嘅房號（例如 GIFT-8888）：", roomCode);
+      const input = prompt("輸入你想加入嘅房號（例如 XMAS-8888）：", roomCode);
       if (!input) return;
       const clean = input.trim().toUpperCase();
       if (!clean) return;
       roomCode = clean;
+      createdNewRoomHere = false;
+      showWordsInList = false;
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.set("room", roomCode);
       window.history.replaceState({}, "", nextUrl.toString());
@@ -745,9 +918,20 @@
       showToast(`已切換到房間 ${roomCode}`);
     });
 
-    document.getElementById("resetRoomBtn").addEventListener("click", async () => {
+    // 淨係房主先可以重開一局
+    resetRoomBtn.addEventListener("click", async () => {
+      if (!isHost()) {
+        showToast("淨係房主先可以重開一局喎！");
+        return;
+      }
       if (!confirm("確定要清空呢個房嘅名單同配對，重開一局？")) return;
-      state = { players: [], pairings: {}, revealedBy: {} };
+      state = {
+        hostDeviceId: state.hostDeviceId || myDeviceId,
+        players: [],
+        pairings: {},
+        revealedBy: {}
+      };
+      showWordsInList = false;
       currentViewedBuyerId = "";
       resultBox.classList.add("hidden");
       slotTargetLabel.textContent = "等緊你撳掣抽獎...";
@@ -764,6 +948,27 @@
         .replace(/"/g, "&quot;");
     }
 
+    function updateHostControls(isPaired) {
+      if (isHost()) {
+        hostBadge.classList.remove("hidden");
+        toggleWordsBtn.classList.remove("hidden");
+        resetRoomBtn.classList.remove("hidden");
+        startPairingBtn.classList.remove("hidden");
+        guestWaitPairingHint.classList.add("hidden");
+        toggleWordsBtn.textContent = showWordsInList ? "👀 顯示緊詞語" : "🙈 詞語保密中";
+      } else {
+        hostBadge.classList.add("hidden");
+        toggleWordsBtn.classList.add("hidden");
+        resetRoomBtn.classList.add("hidden");
+        startPairingBtn.classList.add("hidden");
+        guestWaitPairingHint.classList.remove("hidden");
+        guestWaitPairingHint.textContent = isPaired
+          ? "✅ 房主已完成配對！快啲揀名抽任務"
+          : "⏳ 等緊房主撳開始大配對...";
+        showWordsInList = false;
+      }
+    }
+
     function renderPlayerList() {
       playerCount.textContent = String(state.players.length);
       if (state.players.length === 0) {
@@ -771,9 +976,10 @@
         return;
       }
 
+      const canReveal = isHost() && showWordsInList;
       playerList.innerHTML = state.players
         .map((p) => {
-          const tagsHtml = showWordsInList
+          const tagsHtml = canReveal
             ? p.words
                 .map((w) => `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/25">#${escapeHtml(w)}</span>`)
                 .join("")
@@ -794,17 +1000,19 @@
 
     function renderAll() {
       roomCodeText.textContent = roomCode;
-      renderPlayerList();
 
       const pairedCount = Object.keys(state.pairings).length;
       const isPaired = pairedCount >= 2 && pairedCount === state.players.length;
+
+      updateHostControls(isPaired);
+      renderPlayerList();
 
       startPairingBtn.disabled = state.players.length < 2;
       if (isPaired) {
         pairStatusBadge.textContent = "✅ 已完成大配對";
         pairStatusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
         document.getElementById("step2Card").classList.remove("opacity-85");
-        document.getElementById("step2Card").classList.add("border-2", "border-indigo-400/60");
+        document.getElementById("step2Card").classList.add("border-2", "border-emerald-400/60");
       } else {
         pairStatusBadge.textContent = state.players.length >= 2 ? "可以開始配對" : "等緊更多人入房";
         pairStatusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-white/10";
@@ -812,7 +1020,7 @@
 
       const prevSelect = buyerSelect.value;
       buyerSelect.innerHTML =
-        `<option value="">${isPaired ? "-- 揀返你個名 --" : "-- 請先完成大配對 --"}</option>` +
+        `<option value="">${isPaired ? "-- 揀返你個名 --" : "-- 請先加入玩家並等房主大配對 --"}</option>` +
         state.players
           .map((p) => {
             const doneMark = state.revealedBy[p.id] ? "（已抽）" : "";
