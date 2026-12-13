@@ -126,7 +126,7 @@
         <div class="w-9 h-9 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">1</div>
         <div>
           <div class="font-bold text-sm sm:text-base text-white">🎅 第一步：各自填寫想要禮物嘅三個詞語</div>
-          <div class="text-xs text-slate-300">Send 條 Link 畀朋友入房，每人打名同三個心水詞語</div>
+          <div class="text-xs text-slate-300">Send 條 Link 畀朋友入房，每人打名同三個心水詞語（可更新自己詞語）</div>
         </div>
       </div>
       <div id="step2Card" class="glass rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 opacity-85">
@@ -141,14 +141,17 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
       <div class="lg:col-span-5 space-y-6">
         <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl">
-          <div class="flex items-center justify-between gap-2 mb-4">
+          <div class="flex items-center justify-between gap-2 mb-3">
             <h2 class="font-bold text-lg text-white">🎄 我想收咩聖誕禮物？（三個詞語）</h2>
             <span class="text-lg">🧦</span>
+          </div>
+          <div id="myProfileNotice" class="hidden mb-3 px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-xs text-emerald-200">
+            ✓ 你已登記為「<span id="myRegisteredName" class="font-bold"></span>」— 再提交即可更新你嘅詞語
           </div>
 
           <form id="wishForm" class="space-y-4">
             <div>
-              <label for="playerNameInput" class="block text-xs font-medium text-slate-300 mb-1.5">你叫咩名？</label>
+              <label for="playerNameInput" class="block text-xs font-medium text-slate-300 mb-1.5">你叫咩名？（不可與他人重複）</label>
               <input id="playerNameInput" type="text" maxlength="24" required placeholder="例如：阿明 / Sarah"
                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-sm" />
             </div>
@@ -171,7 +174,7 @@
               </div>
             </div>
 
-            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500 hover:brightness-105 text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-rose-500/20 transition cursor-pointer">
+            <button id="submitWishBtn" type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500 hover:brightness-105 text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-rose-500/20 transition cursor-pointer">
               🎅 交低我嘅三個聖誕願望詞語
             </button>
           </form>
@@ -215,7 +218,7 @@
               </button>
             </div>
 
-            <!-- Roulette Spin 畫面：滾動期間及抽完停低後都保留所有候選人名牌顯示 -->
+            <!-- Roulette Spin 畫面：只顯示全部參加者名牌，不透露邊個已經被抽中 -->
             <div class="slot-window min-h-36 rounded-2xl bg-slate-900/90 border border-white/10 flex flex-col items-center justify-center px-4 py-4 text-center relative overflow-hidden gap-2.5">
               <div id="slotTargetLabel" class="font-display text-2xl sm:text-3xl font-black text-amber-300 tracking-wide">
                 🎄 等緊你撳掣抽獎...
@@ -341,6 +344,7 @@
     let isSpinning = false;
     let currentMissionText = "";
     let lastPickedId = null;
+    let prefilledMyForm = false;
     let unsubscribeSnapshot = null;
     const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(`luckydraw_${roomCode}`) : null;
 
@@ -348,8 +352,8 @@
       return !!state.hostDeviceId && state.hostDeviceId === myDeviceId;
     }
 
-    function getMyPlayer() {
-      return (state.players || []).find((p) => p.deviceId === myDeviceId) || null;
+    function getMyPlayer(playersList = state.players) {
+      return (playersList || []).find((p) => p.deviceId === myDeviceId) || null;
     }
 
     function hasCurrentUserDrawn() {
@@ -363,6 +367,9 @@
     const syncBadge = document.getElementById("syncBadge");
     const hostBadge = document.getElementById("hostBadge");
     const wishForm = document.getElementById("wishForm");
+    const myProfileNotice = document.getElementById("myProfileNotice");
+    const myRegisteredName = document.getElementById("myRegisteredName");
+    const submitWishBtn = document.getElementById("submitWishBtn");
     const playerNameInput = document.getElementById("playerNameInput");
     const word1Input = document.getElementById("word1Input");
     const word2Input = document.getElementById("word2Input");
@@ -406,7 +413,7 @@
       showToast._t = setTimeout(() => {
         toastEl.classList.remove("opacity-100");
         toastEl.classList.add("opacity-0", "pointer-events-none");
-      }, 2400);
+      }, 2600);
     }
 
     function localStorageKey() {
@@ -465,6 +472,7 @@
         unsubscribeSnapshot();
         unsubscribeSnapshot = null;
       }
+      prefilledMyForm = false;
       resetDrawDisplay();
 
       if (forceFreshRoom) {
@@ -696,6 +704,38 @@
       requestAnimationFrame(loop);
     }
 
+    function applyWishSubmission(currentPlayers, name, w1, w2, w3) {
+      const normalized = name.toLowerCase();
+      const myIdx = currentPlayers.findIndex((p) => p.deviceId === myDeviceId);
+      const nameOwnerIdx = currentPlayers.findIndex((p) => p.name.trim().toLowerCase() === normalized);
+
+      // 唔可以用同一個名，亦唔可以透過轉名覆蓋／更改其他人嘅詞語
+      if (nameOwnerIdx >= 0 && nameOwnerIdx !== myIdx) {
+        return { error: "DUPLICATE_NAME" };
+      }
+
+      const nextPlayers = [...currentPlayers];
+      if (myIdx >= 0) {
+        // 只更新自己嗰條記錄嘅名字同三個詞語，絕對唔會改到其他人
+        nextPlayers[myIdx] = {
+          ...nextPlayers[myIdx],
+          name,
+          words: [w1, w2, w3],
+          deviceId: myDeviceId
+        };
+        return { players: nextPlayers, updated: true };
+      } else {
+        const entry = {
+          id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name,
+          words: [w1, w2, w3],
+          deviceId: myDeviceId
+        };
+        nextPlayers.push(entry);
+        return { players: nextPlayers, updated: false };
+      }
+    }
+
     wishForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = playerNameInput.value.trim();
@@ -704,33 +744,68 @@
       const w3 = word3Input.value.trim();
       if (!name || !w1 || !w2 || !w3) return;
 
-      const existingIdx = state.players.findIndex((p) => p.name.toLowerCase() === name.toLowerCase());
-      const entry = {
-        id: existingIdx >= 0 ? state.players[existingIdx].id : `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        name,
-        words: [w1, w2, w3],
-        deviceId: myDeviceId
-      };
-
-      if (existingIdx >= 0) {
-        state.players[existingIdx] = entry;
-        showToast(`已更新「${name}」嘅三個禮物詞語！`);
-      } else {
-        state.players.push(entry);
-        showToast(`「${name}」成功報到！`);
+      const checkLocal = applyWishSubmission(state.players, name, w1, w2, w3);
+      if (checkLocal.error === "DUPLICATE_NAME") {
+        showToast("呢個名已經有人用咗啦，唔可以用相同個名或改名覆蓋他人詞語！");
+        return;
       }
 
-      state.pairings = {};
-      state.revealedBy = {};
-      state.drawnRecipients = {};
-      state.drawnByDevice = {};
-      state.drawnByPlayer = {};
-      resetDrawDisplay();
+      if (!cloudEnabled || !db) {
+        state.players = checkLocal.players;
+        state.pairings = {};
+        state.revealedBy = {};
+        state.drawnRecipients = {};
+        state.drawnByDevice = {};
+        state.drawnByPlayer = {};
+        resetDrawDisplay();
+        await persistState();
+        showToast(checkLocal.updated ? `已更新「${name}」嘅三個禮物詞語！` : `「${name}」成功報到！`);
+        renderAll();
+        return;
+      }
 
-      await persistState();
-      word1Input.value = "";
-      word2Input.value = "";
-      word3Input.value = "";
+      const roomRef = doc(db, "giftRooms", roomCode);
+      const txResult = await runTransaction(db, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        const baseData = snap.exists() ? snap.data() : state;
+        const existingPlayers = Array.isArray(baseData.players) ? baseData.players : [];
+        const applied = applyWishSubmission(existingPlayers, name, w1, w2, w3);
+        if (applied.error) return applied;
+
+        const nextState = {
+          hostDeviceId: baseData.hostDeviceId || state.hostDeviceId || myDeviceId,
+          players: applied.players,
+          pairings: {},
+          revealedBy: {},
+          drawnRecipients: {},
+          drawnByDevice: {},
+          drawnByPlayer: {},
+          updatedAt: Date.now()
+        };
+        transaction.set(roomRef, nextState);
+        return { ok: true, updated: applied.updated, nextState };
+      });
+
+      if (txResult.error === "DUPLICATE_NAME") {
+        showToast("呢個名已經有人用咗啦，唔可以用相同個名或改名覆蓋他人詞語！");
+        return;
+      }
+
+      if (txResult && txResult.nextState) {
+        state = {
+          hostDeviceId: txResult.nextState.hostDeviceId,
+          players: txResult.nextState.players,
+          pairings: {},
+          revealedBy: {},
+          drawnRecipients: {},
+          drawnByDevice: {},
+          drawnByPlayer: {}
+        };
+        resetDrawDisplay();
+        saveLocal();
+        renderAll();
+      }
+      showToast(txResult.updated ? `已更新「${name}」嘅三個禮物詞語！` : `「${name}」成功報到！`);
     });
 
     function generateDerangement(players) {
@@ -771,7 +846,6 @@
       showToast(`大配對完成（${state.players.length} 人）！每人只可以抽一次～`);
     });
 
-    // 只會喺未抽中名單入面揀實際結果（並排除抽獎者本人，已抽中只作 roulette spin 畫面顯示）
     function getAvailableReceivers(playersList, drawnMap, excludePlayerId) {
       const drawn = drawnMap || {};
       const valid = (playersList || []).filter((p) => !drawn[p.id] && p.id !== excludePlayerId);
@@ -860,17 +934,14 @@
       });
     }
 
-    function renderRouletteCandidates(allPlayers, drawnMap, activeId) {
-      const drawn = drawnMap || {};
+    // 唔會顯示「邊個已經被抽中」，只顯示全部參加者名牌同目前滾動高亮
+    function renderRouletteCandidates(allPlayers, activeId) {
       slotCandidatesStrip.innerHTML = (allPlayers || [])
         .map((p) => {
-          const isDrawn = !!drawn[p.id];
           const isCurrent = p.id === activeId;
           return `<span class="text-[11px] px-2 py-0.5 rounded-full border transition ${
             isCurrent
               ? "bg-amber-400 text-slate-950 border-amber-200 font-black scale-105"
-              : isDrawn
-              ? "bg-slate-800/70 text-slate-400 border-white/10"
               : "bg-slate-900 text-amber-200 border-amber-400/25"
           }">${escapeHtml(p.name)}</span>`;
         })
@@ -897,15 +968,13 @@
       resultBox.classList.add("hidden");
 
       const claimPromise = claimUniqueReceiver();
-      const drawnSnapshot = { ...(state.drawnRecipients || {}) };
 
-      // Roulette spin 畫面顯示所有可能性（包括已抽中），但實際抽中只會喺 available（未抽中）入面揀
       const roulettePool = state.players;
       const totalTicks = 22;
       for (let i = 0; i < totalTicks; i++) {
         const temp = roulettePool[i % roulettePool.length];
         slotTargetLabel.textContent = `抽緊：${temp.name} ...`;
-        renderRouletteCandidates(roulettePool, drawnSnapshot, temp.id);
+        renderRouletteCandidates(roulettePool, temp.id);
         slotWordsPreview.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300">🔒 詞語保密中（抽中先解鎖）</span>`;
         playTick();
         await new Promise((r) => setTimeout(r, 45 + i * 7));
@@ -928,8 +997,7 @@
       }
 
       slotTargetLabel.textContent = `🎉 要送畀：${receiver.name}`;
-      // 抽完停低之後，保留轉盤入面嘅所有候選人名牌顯示
-      renderRouletteCandidates(state.players, state.drawnRecipients, receiver.id);
+      renderRouletteCandidates(state.players, receiver.id);
       slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！（你已完成唯一一次抽獎）</span>`;
 
       currentMissionText = `【Lucky Draw 聖誕交換禮物任務】送畀 ${receiver.name}，三個詞語係：${receiver.words.join("、")}`;
@@ -957,7 +1025,7 @@
       resultBox.classList.add("hidden");
       slotTargetLabel.textContent = "已收埋結果，防偷睇 🛡️";
       if (state.players.length > 0 && lastPickedId) {
-        renderRouletteCandidates(state.players, state.drawnRecipients, null);
+        renderRouletteCandidates(state.players, null);
       }
       slotWordsPreview.innerHTML = `<span>你已完成抽獎（每人限抽一次），可以複製備忘</span>`;
     });
@@ -1012,6 +1080,7 @@
       roomCode = targetCode;
       createdNewRoomHere = forceFreshRoom;
       showWordsInList = false;
+      prefilledMyForm = false;
       const nextUrl = new URL(window.location.href);
       nextUrl.searchParams.set("room", roomCode);
       window.history.replaceState({}, "", nextUrl.toString());
@@ -1050,6 +1119,11 @@
         drawnByPlayer: {}
       };
       showWordsInList = false;
+      prefilledMyForm = false;
+      playerNameInput.value = "";
+      word1Input.value = "";
+      word2Input.value = "";
+      word3Input.value = "";
       resetDrawDisplay();
       await persistState();
       showToast("已重開一局！");
@@ -1061,6 +1135,25 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function syncMyProfileForm() {
+      const me = getMyPlayer();
+      if (me) {
+        myProfileNotice.classList.remove("hidden");
+        myRegisteredName.textContent = me.name;
+        submitWishBtn.textContent = "✏️ 更新我嘅三個聖誕願望詞語";
+        if (!prefilledMyForm && document.activeElement !== playerNameInput) {
+          playerNameInput.value = me.name || "";
+          word1Input.value = (me.words && me.words[0]) || "";
+          word2Input.value = (me.words && me.words[1]) || "";
+          word3Input.value = (me.words && me.words[2]) || "";
+          prefilledMyForm = true;
+        }
+      } else {
+        myProfileNotice.classList.add("hidden");
+        submitWishBtn.textContent = "🎅 交低我嘅三個聖誕願望詞語";
+      }
     }
 
     function updateHostControls(isPaired) {
@@ -1094,6 +1187,7 @@
       const canReveal = isHost() && showWordsInList;
       playerList.innerHTML = state.players
         .map((p) => {
+          const isMe = p.deviceId === myDeviceId;
           const tagsHtml = canReveal
             ? p.words
                 .map((w) => `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/25">#${escapeHtml(w)}</span>`)
@@ -1101,9 +1195,9 @@
             : `<span class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400">🔒 已填寫 3 個詞語（保密中）</span>`;
 
           return `
-            <div class="p-3 rounded-2xl bg-slate-900/75 border border-white/10 flex flex-col gap-2">
+            <div class="p-3 rounded-2xl bg-slate-900/75 border ${isMe ? "border-amber-400/45" : "border-white/10"} flex flex-col gap-2">
               <div class="flex items-center justify-between">
-                <span class="font-bold text-sm text-white">${escapeHtml(p.name)}</span>
+                <span class="font-bold text-sm text-white">${escapeHtml(p.name)} ${isMe ? `<span class="text-[11px] text-amber-300 ml-1">（你）</span>` : ""}</span>
                 <span class="text-[11px] text-emerald-400">✓ 已交詞語</span>
               </div>
               <div class="flex flex-wrap gap-1.5">${tagsHtml}</div>
@@ -1120,9 +1214,9 @@
       const isPaired = pairedCount >= 2 && pairedCount === state.players.length;
 
       updateHostControls(isPaired);
+      syncMyProfileForm();
       renderPlayerList();
 
-      // 如果重整網頁後發現自己之前已經抽過，自動恢復顯示自己抽中嘅對象同候選人名牌
       if (!isSpinning && hasCurrentUserDrawn() && state.players.length > 0) {
         const me = getMyPlayer();
         const savedTargetId =
@@ -1133,7 +1227,7 @@
           lastPickedId = savedTargetId;
           const savedReceiver = state.players.find((p) => p.id === savedTargetId);
           if (savedReceiver) {
-            renderRouletteCandidates(state.players, state.drawnRecipients, savedReceiver.id);
+            renderRouletteCandidates(state.players, savedReceiver.id);
             if (!currentMissionText) {
               slotTargetLabel.textContent = `🎉 要送畀：${savedReceiver.name}`;
               slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！（你已完成唯一一次抽獎）</span>`;
@@ -1143,7 +1237,7 @@
           }
         }
       } else if (!isSpinning && lastPickedId && state.players.length > 0) {
-        renderRouletteCandidates(state.players, state.drawnRecipients, lastPickedId);
+        renderRouletteCandidates(state.players, lastPickedId);
       }
 
       startPairingBtn.disabled = state.players.length < 2;
