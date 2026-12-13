@@ -97,7 +97,7 @@
         <div class="w-9 h-9 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 font-black flex items-center justify-center shrink-0">2</div>
         <div>
           <div class="font-bold text-sm sm:text-base text-white">第二步：房主大配對＋撳掣抽送禮任務</div>
-          <div class="text-xs text-slate-300">齊人後由房主撳配對，再逐個撳轉盤隨機抽對象！</div>
+          <div class="text-xs text-slate-300">齊人後由房主撳配對，再逐個撳轉盤隨機抽唔同對象！</div>
         </div>
       </div>
     </section>
@@ -166,7 +166,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
               <h2 class="font-bold text-lg sm:text-xl text-white">🎰 抽自己要買嘅禮物對象同詞語</h2>
-              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">最少要 2 個人先可以配對，每次隨機抽出一位唔同對象！</p>
+              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">最少要 2 個人先可以配對，保證唔重覆、抽中先解鎖詞語！</p>
             </div>
             <button id="startPairingBtn" type="button" class="hidden px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 transition cursor-pointer">
               ✨ 齊人！開始大配對
@@ -191,7 +191,7 @@
                 等緊你撳掣抽獎...
               </div>
               <div id="slotWordsPreview" class="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
-                <span>抽完會顯示你要送畀邊個，同埋佢許願嘅三個詞語</span>
+                <span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>
               </div>
             </div>
 
@@ -246,7 +246,8 @@
       doc,
       setDoc,
       getDoc,
-      onSnapshot
+      onSnapshot,
+      runTransaction
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     const firebaseConfig = {
@@ -315,7 +316,6 @@
       window.history.replaceState({}, "", nextUrl.toString());
     }
 
-    // drawnRecipients: { [receiverId]: true } 記錄邊位收禮人已經被抽走，確保每次抽到唔同人
     let state = {
       hostDeviceId: createdNewRoomHere ? myDeviceId : "",
       players: [],
@@ -733,66 +733,115 @@
       currentMissionText = "";
       resultBox.classList.add("hidden");
       slotTargetLabel.textContent = "大配對完成！直接撳掣抽任務！";
-      slotWordsPreview.innerHTML = `<span>每次撳掣都會隨機抽一位未抽過嘅送禮對象</span>`;
+      slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
       await persistState();
       playWinFanfare();
       launchConfetti();
       showToast("大配對完成！每次抽都會係唔同人～");
     });
 
-    // 拎返尚未被抽走嘅收禮人池
-    function getAvailableReceivers() {
-      return state.players.filter((p) => !state.drawnRecipients[p.id]);
+    function getAvailableReceivers(playersList, drawnMap) {
+      const drawn = drawnMap || {};
+      return (playersList || []).filter((p) => !drawn[p.id]);
     }
 
-    // 揀下一個尚未抽任務嘅送禮人
-    function getNextUnrevealedGiver(pickedReceiverId) {
-      const candidates = state.players.filter(
-        (p) => state.pairings[p.id] && !state.revealedBy[p.id] && p.id !== pickedReceiverId
+    function getNextUnrevealedGiver(playersList, pairingsMap, revealedMap, pickedReceiverId) {
+      const pairings = pairingsMap || {};
+      const revealed = revealedMap || {};
+      const candidates = (playersList || []).filter(
+        (p) => pairings[p.id] && !revealed[p.id] && p.id !== pickedReceiverId
       );
       if (candidates.length > 0) return candidates[0];
-      return state.players.find((p) => state.pairings[p.id] && !state.revealedBy[p.id]) || null;
+      return (playersList || []).find((p) => pairings[p.id] && !revealed[p.id]) || null;
+    }
+
+    // 原子化抽出並鎖定一位未抽過嘅收禮人，防止多人同時撳掣重覆
+    async function claimUniqueReceiver() {
+      if (!cloudEnabled || !db) {
+        const available = getAvailableReceivers(state.players, state.drawnRecipients);
+        if (available.length === 0) return null;
+        const picked = available[Math.floor(Math.random() * available.length)];
+        const giver = getNextUnrevealedGiver(state.players, state.pairings, state.revealedBy, picked.id);
+        state.drawnRecipients = { ...(state.drawnRecipients || {}), [picked.id]: true };
+        if (giver) {
+          state.revealedBy = { ...(state.revealedBy || {}), [giver.id]: true };
+        }
+        saveLocal();
+        return picked;
+      }
+
+      const roomRef = doc(db, "giftRooms", roomCode);
+      return await runTransaction(db, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) return null;
+        const data = snap.data();
+        const playersList = Array.isArray(data.players) ? data.players : [];
+        const drawnMap = data.drawnRecipients && typeof data.drawnRecipients === "object" ? { ...data.drawnRecipients } : {};
+        const revealedMap = data.revealedBy && typeof data.revealedBy === "object" ? { ...data.revealedBy } : {};
+        const pairingsMap = data.pairings && typeof data.pairings === "object" ? data.pairings : {};
+
+        const available = getAvailableReceivers(playersList, drawnMap);
+        if (available.length === 0) return null;
+
+        const picked = available[Math.floor(Math.random() * available.length)];
+        const giver = getNextUnrevealedGiver(playersList, pairingsMap, revealedMap, picked.id);
+
+        drawnMap[picked.id] = true;
+        if (giver) {
+          revealedMap[giver.id] = true;
+        }
+
+        transaction.update(roomRef, {
+          drawnRecipients: drawnMap,
+          revealedBy: revealedMap,
+          updatedAt: Date.now()
+        });
+
+        return picked;
+      });
     }
 
     spinDrawBtn.addEventListener("click", async () => {
       if (isSpinning) return;
-      const available = getAvailableReceivers();
-      if (available.length === 0) {
+      const preAvailable = getAvailableReceivers(state.players, state.drawnRecipients);
+      if (preAvailable.length === 0) {
         showToast("全部送禮任務已經抽晒啦！");
         return;
       }
-
-      // 每次真正隨機抽一位未抽過嘅收禮人
-      const receiver = available[Math.floor(Math.random() * available.length)];
-      const giver = getNextUnrevealedGiver(receiver.id);
 
       isSpinning = true;
       spinDrawBtn.disabled = true;
       resultBox.classList.add("hidden");
 
-      const pool = available.length > 1 ? available : state.players;
+      const claimPromise = claimUniqueReceiver();
+
+      // 滾動期間只顯示「🔒 詞語保密中」，絕不顯示任何人嘅詞語
+      const pool = preAvailable.length > 1 ? preAvailable : state.players;
       const totalTicks = 22;
       for (let i = 0; i < totalTicks; i++) {
         const temp = pool[i % pool.length];
         slotTargetLabel.textContent = `抽緊：${temp.name} ...`;
-        slotWordsPreview.innerHTML = temp.words
-          .map((w) => `<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-200">#${escapeHtml(w)}</span>`)
-          .join("");
+        slotWordsPreview.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300">🔒 詞語保密中（抽中先解鎖）</span>`;
         playTick();
         await new Promise((r) => setTimeout(r, 45 + i * 7));
       }
 
+      const claimed = await claimPromise;
+      if (!claimed) {
+        isSpinning = false;
+        showToast("啱啱已經抽晒啦！");
+        updateSpinButtonState();
+        return;
+      }
+
+      const receiver = state.players.find((p) => p.id === claimed.id) || claimed;
       slotTargetLabel.textContent = `🎉 要送畀：${receiver.name}`;
       slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！</span>`;
 
-      state.drawnRecipients[receiver.id] = true;
-      if (giver) {
-        state.revealedBy[giver.id] = true;
-      }
-
+      state.drawnRecipients = { ...(state.drawnRecipients || {}), [receiver.id]: true };
       currentMissionText = `【Lucky Draw 交換禮物任務】送畀 ${receiver.name}，三個詞語係：${receiver.words.join("、")}`;
       renderResultCard(receiver);
-      await persistState();
+      renderAll();
 
       playWinFanfare();
       launchConfetti();
@@ -826,7 +875,7 @@
     function updateSpinButtonState() {
       const pairedCount = Object.keys(state.pairings).length;
       const isPaired = pairedCount >= 2 && pairedCount === state.players.length;
-      const available = getAvailableReceivers();
+      const available = getAvailableReceivers(state.players, state.drawnRecipients);
       spinDrawBtn.disabled = isSpinning || !isPaired || available.length === 0;
       if (!isPaired) {
         drawQueueHint.textContent = "等齊人並由房主完成大配對後，就可以撳掣抽任務。";
@@ -888,7 +937,7 @@
       currentMissionText = "";
       resultBox.classList.add("hidden");
       slotTargetLabel.textContent = "等緊你撳掣抽獎...";
-      slotWordsPreview.innerHTML = `<span>抽完會顯示你要送畀邊個，同埋佢許願嘅三個詞語</span>`;
+      slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
       await persistState();
       showToast("已重開一局！");
     });
@@ -971,14 +1020,15 @@
         pairStatusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-white/10";
       }
 
-      const drawnCount = Object.values(state.drawnRecipients).filter(Boolean).length;
+      const drawnMap = state.drawnRecipients || {};
+      const drawnCount = Object.values(drawnMap).filter(Boolean).length;
       revealedProgress.textContent = `${drawnCount} / ${state.players.length} 份已抽`;
       if (state.players.length === 0) {
         progressGrid.innerHTML = `<span class="text-xs text-slate-400">完成大配對後，大家可以逐個撳掣抽送禮任務。</span>`;
       } else {
         progressGrid.innerHTML = state.players
           .map((p) => {
-            const done = !!state.drawnRecipients[p.id];
+            const done = !!drawnMap[p.id];
             return `<span class="text-xs px-3 py-1 rounded-full border ${
               done
                 ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
