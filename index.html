@@ -76,6 +76,9 @@
             <span id="syncBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
               ☁️ 雲端連線中
             </span>
+            <span id="lockBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/40 font-bold">
+              🔒 已鎖房（抽獎中）
+            </span>
             <span id="hostBadge" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/40 font-bold">
               👑 你係房主
             </span>
@@ -108,12 +111,35 @@
     </div>
   </header>
 
-  <main class="relative z-20 max-w-6xl mx-auto px-4 py-6 space-y-6">
+  <!-- 鎖房阻擋畫面：開始抽獎後，未報到嘅新訪客唔可以再入呢個房間 -->
+  <section id="roomLockedOverlay" class="hidden relative z-20 max-w-2xl mx-auto px-4 py-14">
+    <div class="glass rounded-3xl p-7 sm:p-9 text-center border border-rose-400/35 space-y-5 shadow-2xl">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-rose-500/20 border border-rose-400/40 flex items-center justify-center text-3xl">
+        🔒
+      </div>
+      <div class="space-y-2">
+        <h2 class="font-display text-2xl sm:text-3xl font-black text-white">呢個房間已經開始抽獎，唔可以再入嚟啦！</h2>
+        <p class="text-sm text-slate-300 leading-relaxed">
+          房號 <span id="lockedRoomCodeText" class="font-mono font-bold text-amber-300">----</span> 已由房主啟動抽獎並鎖定房間，防止中途有人加入影響配對結果。
+        </p>
+      </div>
+      <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+        <button id="lockedCreateNewRoomBtn" type="button" class="px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 transition cursor-pointer">
+          🎄 自己開一個新房間
+        </button>
+        <button id="lockedSwitchRoomBtn" type="button" class="px-5 py-2.5 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-slate-200 font-bold text-sm transition cursor-pointer">
+          🔑 輸入其他房號
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <main id="gameMainContent" class="relative z-20 max-w-6xl mx-auto px-4 py-6 space-y-6">
     <!-- 聖誕派對裝飾橫幅 -->
     <section class="glass rounded-2xl px-4 py-3 border border-amber-300/25 bg-gradient-to-r from-rose-950/50 via-slate-900/80 to-emerald-950/50 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
       <div class="flex items-center gap-2 font-medium text-amber-200">
         <span>🦌</span>
-        <span>🔔 聖誕交換禮物派對進行中 — 每人限抽一次，唔會抽中自己！</span>
+        <span>🔔 聖誕交換禮物派對進行中 — 開始抽獎後自動鎖房，每人限抽一次！</span>
       </div>
       <div class="text-emerald-300 font-medium">
         🎄 祝大家聖誕快樂 🎁
@@ -133,7 +159,7 @@
         <div class="w-9 h-9 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 font-black flex items-center justify-center shrink-0">2</div>
         <div>
           <div class="font-bold text-sm sm:text-base text-white">🎁 第二步：房主大配對＋每人限抽一次送禮任務</div>
-          <div class="text-xs text-slate-300">齊人後由房主撳配對，每人只可以撳掣抽一次！</div>
+          <div class="text-xs text-slate-300">開始抽獎後會鎖定房間，已入房參加者每人限抽一次！</div>
         </div>
       </div>
     </section>
@@ -201,7 +227,7 @@
               <p class="text-xs sm:text-sm text-slate-300 mt-0.5">每個人只可以抽一次，而且絕對唔會抽中自己！</p>
             </div>
             <button id="startPairingBtn" type="button" class="hidden px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 transition cursor-pointer">
-              ✨ 齊人！開始大配對
+              ✨ 齊人！開始大配對並鎖房
             </button>
             <span id="guestWaitPairingHint" class="text-xs px-3 py-1.5 rounded-xl bg-slate-800/90 text-slate-300 border border-white/10">
               ⏳ 等緊房主撳開始大配對...
@@ -332,6 +358,7 @@
 
     let state = {
       hostDeviceId: createdNewRoomHere ? myDeviceId : "",
+      roomLocked: false,
       players: [],
       pairings: {},
       revealedBy: {},
@@ -363,6 +390,16 @@
       return null;
     }
 
+    function isRoomLockedForMe(currentState = state) {
+      const locked = !!(currentState.roomLocked || Object.keys(currentState.drawnRecipients || {}).length > 0);
+      if (!locked) return false;
+      if (currentState.hostDeviceId && currentState.hostDeviceId === myDeviceId) return false;
+      const alreadyInRoom = (currentState.players || []).some((p) => p.deviceId === myDeviceId);
+      if (alreadyInRoom) return false;
+      if (currentState.drawnByDevice && currentState.drawnByDevice[myDeviceId]) return false;
+      return true;
+    }
+
     function hasCurrentUserDrawn() {
       if (state.drawnByDevice && state.drawnByDevice[myDeviceId]) return true;
       const me = getMyPlayer();
@@ -372,7 +409,13 @@
 
     const roomCodeText = document.getElementById("roomCodeText");
     const syncBadge = document.getElementById("syncBadge");
+    const lockBadge = document.getElementById("lockBadge");
     const hostBadge = document.getElementById("hostBadge");
+    const roomLockedOverlay = document.getElementById("roomLockedOverlay");
+    const lockedRoomCodeText = document.getElementById("lockedRoomCodeText");
+    const lockedCreateNewRoomBtn = document.getElementById("lockedCreateNewRoomBtn");
+    const lockedSwitchRoomBtn = document.getElementById("lockedSwitchRoomBtn");
+    const gameMainContent = document.getElementById("gameMainContent");
     const wishForm = document.getElementById("wishForm");
     const myProfileNotice = document.getElementById("myProfileNotice");
     const myRegisteredName = document.getElementById("myRegisteredName");
@@ -441,6 +484,7 @@
           const parsed = JSON.parse(raw);
           state = {
             hostDeviceId: parsed.hostDeviceId || (createdNewRoomHere ? myDeviceId : ""),
+            roomLocked: !!parsed.roomLocked,
             players: Array.isArray(parsed.players) ? parsed.players : [],
             pairings: parsed.pairings && typeof parsed.pairings === "object" ? parsed.pairings : {},
             revealedBy: parsed.revealedBy && typeof parsed.revealedBy === "object" ? parsed.revealedBy : {},
@@ -488,6 +532,7 @@
         } catch (e) {}
         state = {
           hostDeviceId: myDeviceId,
+          roomLocked: false,
           players: [],
           pairings: {},
           revealedBy: {},
@@ -515,6 +560,7 @@
         if (!snap.exists()) {
           state = {
             hostDeviceId: myDeviceId,
+            roomLocked: false,
             players: [],
             pairings: {},
             revealedBy: {},
@@ -525,7 +571,7 @@
           await setDoc(roomRef, { ...state, updatedAt: Date.now() });
         } else {
           const existing = snap.data();
-          if (!existing.hostDeviceId) {
+          if (!existing.hostDeviceId && !existing.roomLocked) {
             await setDoc(roomRef, { ...existing, hostDeviceId: myDeviceId, updatedAt: Date.now() });
           }
         }
@@ -538,6 +584,7 @@
             const data = docSnap.data();
             state = {
               hostDeviceId: data.hostDeviceId || state.hostDeviceId || "",
+              roomLocked: !!data.roomLocked,
               players: Array.isArray(data.players) ? data.players : [],
               pairings: data.pairings && typeof data.pairings === "object" ? data.pairings : {},
               revealedBy: data.revealedBy && typeof data.revealedBy === "object" ? data.revealedBy : {},
@@ -711,11 +758,16 @@
       requestAnimationFrame(loop);
     }
 
-    function applyWishSubmission(currentPlayers, name, w1, w2, w3) {
+    function applyWishSubmission(currentPlayers, name, w1, w2, w3, isLockedRoom) {
       const normalized = name.toLowerCase();
       const myIdx = currentPlayers.findIndex((p) => p.deviceId === myDeviceId);
-      const nameOwnerIdx = currentPlayers.findIndex((p) => p.name.trim().toLowerCase() === normalized);
 
+      // 房間已經開始抽獎並鎖定後，未報到者唔可以再加入
+      if (isLockedRoom && myIdx < 0) {
+        return { error: "ROOM_LOCKED" };
+      }
+
+      const nameOwnerIdx = currentPlayers.findIndex((p) => p.name.trim().toLowerCase() === normalized);
       if (nameOwnerIdx >= 0 && nameOwnerIdx !== myIdx) {
         return { error: "DUPLICATE_NAME" };
       }
@@ -743,13 +795,24 @@
 
     wishForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (isRoomLockedForMe(state)) {
+        showToast("呢個房間已經開始抽獎，唔可以再入嚟報到！");
+        renderAll();
+        return;
+      }
+
       const name = playerNameInput.value.trim();
       const w1 = word1Input.value.trim();
       const w2 = word2Input.value.trim();
       const w3 = word3Input.value.trim();
       if (!name || !w1 || !w2 || !w3) return;
 
-      const checkLocal = applyWishSubmission(state.players, name, w1, w2, w3);
+      const checkLocal = applyWishSubmission(state.players, name, w1, w2, w3, !!state.roomLocked);
+      if (checkLocal.error === "ROOM_LOCKED") {
+        showToast("呢個房間已經開始抽獎，唔可以再入嚟報到！");
+        renderAll();
+        return;
+      }
       if (checkLocal.error === "DUPLICATE_NAME") {
         showToast("呢個名已經有人用咗啦，唔可以用相同個名或改名覆蓋他人詞語！");
         return;
@@ -757,6 +820,7 @@
 
       if (!cloudEnabled || !db) {
         state.players = checkLocal.players;
+        state.roomLocked = false;
         state.pairings = {};
         state.revealedBy = {};
         state.drawnRecipients = {};
@@ -774,11 +838,13 @@
         const snap = await transaction.get(roomRef);
         const baseData = snap.exists() ? snap.data() : state;
         const existingPlayers = Array.isArray(baseData.players) ? baseData.players : [];
-        const applied = applyWishSubmission(existingPlayers, name, w1, w2, w3);
+        const lockedNow = !!(baseData.roomLocked || Object.keys(baseData.drawnRecipients || {}).length > 0);
+        const applied = applyWishSubmission(existingPlayers, name, w1, w2, w3, lockedNow);
         if (applied.error) return applied;
 
         const nextState = {
           hostDeviceId: baseData.hostDeviceId || state.hostDeviceId || myDeviceId,
+          roomLocked: false,
           players: applied.players,
           pairings: {},
           revealedBy: {},
@@ -791,6 +857,11 @@
         return { ok: true, updated: applied.updated, nextState };
       });
 
+      if (txResult.error === "ROOM_LOCKED") {
+        showToast("呢個房間已經開始抽獎，唔可以再入嚟報到！");
+        renderAll();
+        return;
+      }
       if (txResult.error === "DUPLICATE_NAME") {
         showToast("呢個名已經有人用咗啦，唔可以用相同個名或改名覆蓋他人詞語！");
         return;
@@ -799,6 +870,7 @@
       if (txResult && txResult.nextState) {
         state = {
           hostDeviceId: txResult.nextState.hostDeviceId,
+          roomLocked: false,
           players: txResult.nextState.players,
           pairings: {},
           revealedBy: {},
@@ -838,20 +910,20 @@
         return;
       }
       state.pairings = generateDerangement(state.players);
+      state.roomLocked = true;
       state.revealedBy = {};
       state.drawnRecipients = {};
       state.drawnByDevice = {};
       state.drawnByPlayer = {};
       resetDrawDisplay();
-      slotTargetLabel.textContent = "🎄 大配對完成！每人限抽一次！";
+      slotTargetLabel.textContent = "🔒 已鎖房並完成配對！每人限抽一次！";
       slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
       await persistState();
       playWinFanfare();
       launchConfetti();
-      showToast(`大配對完成（${state.players.length} 人）！每人只可以抽一次～`);
+      showToast(`已開始抽獎並鎖定房間（${state.players.length} 人），新訪客唔可以再入房！`);
     });
 
-    // 嚴格排除抽獎者本人（以 id 同 name 雙重比對），絕對唔會抽中自己
     function isSelfPlayer(candidate, selfPlayer) {
       if (!candidate || !selfPlayer) return false;
       if (candidate.id && selfPlayer.id && candidate.id === selfPlayer.id) return true;
@@ -901,6 +973,7 @@
         if (!picked) return null;
         const giver = getNextUnrevealedGiver(state.players, state.pairings, state.revealedBy, picked.id);
 
+        state.roomLocked = true;
         state.drawnRecipients = { ...(state.drawnRecipients || {}), [picked.id]: true };
         state.drawnByDevice = { ...(state.drawnByDevice || {}), [myDeviceId]: picked.id };
         if (myPlayerId) {
@@ -946,6 +1019,7 @@
         }
 
         transaction.update(roomRef, {
+          roomLocked: true,
           drawnRecipients: drawnMap,
           revealedBy: revealedMap,
           drawnByDevice: byDeviceMap,
@@ -1014,6 +1088,7 @@
 
       const receiver = state.players.find((p) => p.id === claimed.id) || claimed;
       lastPickedId = receiver.id;
+      state.roomLocked = true;
       state.drawnRecipients = { ...(state.drawnRecipients || {}), [receiver.id]: true };
       state.drawnByDevice = { ...(state.drawnByDevice || {}), [myDeviceId]: receiver.id };
       if (me) {
@@ -1079,7 +1154,7 @@
         if (!isPaired) {
           drawQueueHint.textContent = "等齊人並由房主完成大配對後，每人可撳掣抽一次。";
         } else if (available.length > 0) {
-          drawQueueHint.textContent = `配對已就緒！每人限抽一次，唔會抽中自己（仲有 ${available.length} 個可抽對象）。`;
+          drawQueueHint.textContent = `已鎖房！每人限抽一次，唔會抽中自己（仲有 ${available.length} 個可抽對象）。`;
         } else {
           drawQueueHint.textContent = "🎉 所有送禮任務都已經抽晒！";
         }
@@ -1114,20 +1189,25 @@
       subscribeRoom(forceFreshRoom);
     }
 
-    newRoomBtn.addEventListener("click", () => {
+    function openFreshRoomAction() {
       const freshCode = generateRoomCode();
       switchToRoom(freshCode, true);
       showToast(`已開新房間：${freshCode}，所有禮物結果已重設！`);
-    });
+    }
 
-    document.getElementById("roomCodeBtn").addEventListener("click", () => {
+    function promptSwitchRoomAction() {
       const input = prompt("輸入你想加入嘅房號（例如 XMAS-8888）：", roomCode);
       if (!input) return;
       const clean = input.trim().toUpperCase();
       if (!clean) return;
       switchToRoom(clean, false);
       showToast(`已切換到房間 ${roomCode}`);
-    });
+    }
+
+    newRoomBtn.addEventListener("click", openFreshRoomAction);
+    lockedCreateNewRoomBtn.addEventListener("click", openFreshRoomAction);
+    document.getElementById("roomCodeBtn").addEventListener("click", promptSwitchRoomAction);
+    lockedSwitchRoomBtn.addEventListener("click", promptSwitchRoomAction);
 
     resetRoomBtn.addEventListener("click", async () => {
       if (!isHost()) {
@@ -1137,6 +1217,7 @@
       if (!confirm("確定要清空呢個房嘅名單同配對，重開一局？")) return;
       state = {
         hostDeviceId: state.hostDeviceId || myDeviceId,
+        roomLocked: false,
         players: [],
         pairings: {},
         revealedBy: {},
@@ -1152,7 +1233,7 @@
       word3Input.value = "";
       resetDrawDisplay();
       await persistState();
-      showToast("已重開一局！");
+      showToast("已重開一局並解除鎖房！");
     });
 
     function escapeHtml(str) {
@@ -1197,7 +1278,7 @@
         startPairingBtn.classList.add("hidden");
         guestWaitPairingHint.classList.remove("hidden");
         guestWaitPairingHint.textContent = isPaired
-          ? "✅ 房主已完成配對！每人限抽一次"
+          ? "✅ 房主已完成配對並鎖房！每人限抽一次"
           : "⏳ 等緊房主撳開始大配對...";
         showWordsInList = false;
       }
@@ -1236,6 +1317,23 @@
 
     function renderAll() {
       roomCodeText.textContent = roomCode;
+      lockedRoomCodeText.textContent = roomCode;
+
+      const isLockedState = !!(state.roomLocked || Object.keys(state.drawnRecipients || {}).length > 0);
+      if (isLockedState) {
+        lockBadge.classList.remove("hidden");
+      } else {
+        lockBadge.classList.add("hidden");
+      }
+
+      if (isRoomLockedForMe(state)) {
+        roomLockedOverlay.classList.remove("hidden");
+        gameMainContent.classList.add("hidden");
+        return;
+      } else {
+        roomLockedOverlay.classList.add("hidden");
+        gameMainContent.classList.remove("hidden");
+      }
 
       const pairedCount = Object.keys(state.pairings).length;
       const isPaired = pairedCount >= 2 && pairedCount === state.players.length;
@@ -1269,7 +1367,7 @@
 
       startPairingBtn.disabled = state.players.length < 2;
       if (isPaired) {
-        pairStatusBadge.textContent = "✅ 已完成大配對";
+        pairStatusBadge.textContent = isLockedState ? "🔒 已鎖房並完成配對" : "✅ 已完成大配對";
         pairStatusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
         document.getElementById("step2Card").classList.remove("opacity-85");
         document.getElementById("step2Card").classList.add("border-2", "border-emerald-400/60");
