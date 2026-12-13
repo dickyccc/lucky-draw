@@ -69,6 +69,9 @@
         <button id="roomCodeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-mono font-bold text-amber-300 transition cursor-pointer" title="撳入去轉房號">
           房號：<span id="roomCodeText">----</span>
         </button>
+        <button id="newRoomBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs sm:text-sm font-bold transition cursor-pointer">
+          ➕ 開新房間
+        </button>
         <button id="copyLinkBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-400/20 transition cursor-pointer">
           🔗 複製邀請 Link
         </button>
@@ -361,7 +364,17 @@
     const revealedProgress = document.getElementById("revealedProgress");
     const toggleWordsBtn = document.getElementById("toggleWordsBtn");
     const resetRoomBtn = document.getElementById("resetRoomBtn");
+    const newRoomBtn = document.getElementById("newRoomBtn");
     const toastEl = document.getElementById("toast");
+
+    function resetDrawDisplay() {
+      currentMissionText = "";
+      assignedRecipient.textContent = "---";
+      assignedWords.innerHTML = "";
+      resultBox.classList.add("hidden");
+      slotTargetLabel.textContent = "等緊你撳掣抽獎...";
+      slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
+    }
 
     function showToast(msg) {
       toastEl.textContent = msg;
@@ -423,12 +436,29 @@
       }
     }
 
-    async function subscribeRoom() {
+    async function subscribeRoom(forceFreshRoom = false) {
       if (unsubscribeSnapshot) {
         unsubscribeSnapshot();
         unsubscribeSnapshot = null;
       }
-      loadLocal();
+      resetDrawDisplay();
+
+      if (forceFreshRoom) {
+        try {
+          localStorage.removeItem(localStorageKey());
+        } catch (e) {}
+        state = {
+          hostDeviceId: myDeviceId,
+          players: [],
+          pairings: {},
+          revealedBy: {},
+          drawnRecipients: {}
+        };
+        saveLocal();
+      } else {
+        loadLocal();
+      }
+
       renderAll();
 
       if (!cloudEnabled || !db) {
@@ -442,7 +472,13 @@
       try {
         const snap = await getDoc(roomRef);
         if (!snap.exists()) {
-          state.hostDeviceId = myDeviceId;
+          state = {
+            hostDeviceId: myDeviceId,
+            players: [],
+            pairings: {},
+            revealedBy: {},
+            drawnRecipients: {}
+          };
           await setDoc(roomRef, { ...state, updatedAt: Date.now() });
         } else {
           const existing = snap.data();
@@ -466,6 +502,9 @@
             };
             if (!isHost()) {
               showWordsInList = false;
+            }
+            if (Object.keys(state.drawnRecipients).length === 0 && !isSpinning) {
+              resetDrawDisplay();
             }
             saveLocal();
             renderAll();
@@ -678,8 +717,7 @@
       state.pairings = {};
       state.revealedBy = {};
       state.drawnRecipients = {};
-      currentMissionText = "";
-      resultBox.classList.add("hidden");
+      resetDrawDisplay();
 
       await persistState();
       word1Input.value = "";
@@ -730,8 +768,7 @@
       state.pairings = generateDerangement(state.players);
       state.revealedBy = {};
       state.drawnRecipients = {};
-      currentMissionText = "";
-      resultBox.classList.add("hidden");
+      resetDrawDisplay();
       slotTargetLabel.textContent = "大配對完成！直接撳掣抽任務！";
       slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
       await persistState();
@@ -755,7 +792,6 @@
       return (playersList || []).find((p) => pairings[p.id] && !revealed[p.id]) || null;
     }
 
-    // 原子化抽出並鎖定一位未抽過嘅收禮人，防止多人同時撳掣重覆
     async function claimUniqueReceiver() {
       if (!cloudEnabled || !db) {
         const available = getAvailableReceivers(state.players, state.drawnRecipients);
@@ -815,7 +851,6 @@
 
       const claimPromise = claimUniqueReceiver();
 
-      // 滾動期間只顯示「🔒 詞語保密中」，絕不顯示任何人嘅詞語
       const pool = preAvailable.length > 1 ? preAvailable : state.players;
       const totalTicks = 22;
       for (let i = 0; i < totalTicks; i++) {
@@ -902,21 +937,29 @@
       showToast(`已複製邀請 Link（房號：${roomCode}）`);
     });
 
+    function switchToRoom(targetCode, forceFreshRoom) {
+      roomCode = targetCode;
+      createdNewRoomHere = forceFreshRoom;
+      showWordsInList = false;
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.set("room", roomCode);
+      window.history.replaceState({}, "", nextUrl.toString());
+      roomCodeText.textContent = roomCode;
+      subscribeRoom(forceFreshRoom);
+    }
+
+    newRoomBtn.addEventListener("click", () => {
+      const freshCode = generateRoomCode();
+      switchToRoom(freshCode, true);
+      showToast(`已開新房間：${freshCode}，所有禮物結果已重設！`);
+    });
+
     document.getElementById("roomCodeBtn").addEventListener("click", () => {
       const input = prompt("輸入你想加入嘅房號（例如 LUCK-8888）：", roomCode);
       if (!input) return;
       const clean = input.trim().toUpperCase();
       if (!clean) return;
-      roomCode = clean;
-      createdNewRoomHere = false;
-      showWordsInList = false;
-      currentMissionText = "";
-      const nextUrl = new URL(window.location.href);
-      nextUrl.searchParams.set("room", roomCode);
-      window.history.replaceState({}, "", nextUrl.toString());
-      roomCodeText.textContent = roomCode;
-      resultBox.classList.add("hidden");
-      subscribeRoom();
+      switchToRoom(clean, false);
       showToast(`已切換到房間 ${roomCode}`);
     });
 
@@ -934,10 +977,7 @@
         drawnRecipients: {}
       };
       showWordsInList = false;
-      currentMissionText = "";
-      resultBox.classList.add("hidden");
-      slotTargetLabel.textContent = "等緊你撳掣抽獎...";
-      slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
+      resetDrawDisplay();
       await persistState();
       showToast("已重開一局！");
     });
@@ -1041,7 +1081,7 @@
       updateSpinButtonState();
     }
 
-    subscribeRoom();
+    subscribeRoom(false);
   </script>
 </body>
 </html>
