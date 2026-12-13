@@ -113,7 +113,7 @@
     <section class="glass rounded-2xl px-4 py-3 border border-amber-300/25 bg-gradient-to-r from-rose-950/50 via-slate-900/80 to-emerald-950/50 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
       <div class="flex items-center gap-2 font-medium text-amber-200">
         <span>🦌</span>
-        <span>🔔 聖誕交換禮物派對進行中 — 每人限抽一次，單數定雙數人數都唔會重覆！</span>
+        <span>🔔 聖誕交換禮物派對進行中 — 每人限抽一次，唔會抽中自己！</span>
       </div>
       <div class="text-emerald-300 font-medium">
         🎄 祝大家聖誕快樂 🎁
@@ -198,7 +198,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
               <h2 class="font-bold text-lg sm:text-xl text-white">🎰 抽自己要買嘅聖誕禮物對象同詞語</h2>
-              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">每個人只可以抽一次，單數或雙數人數都保證唔重覆！</p>
+              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">每個人只可以抽一次，而且絕對唔會抽中自己！</p>
             </div>
             <button id="startPairingBtn" type="button" class="hidden px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 transition cursor-pointer">
               ✨ 齊人！開始大配對
@@ -353,7 +353,14 @@
     }
 
     function getMyPlayer(playersList = state.players) {
-      return (playersList || []).find((p) => p.deviceId === myDeviceId) || null;
+      const list = playersList || [];
+      const byDevice = list.find((p) => p.deviceId === myDeviceId);
+      if (byDevice) return byDevice;
+      const typedName = (playerNameInput?.value || "").trim().toLowerCase();
+      if (typedName) {
+        return list.find((p) => (p.name || "").trim().toLowerCase() === typedName) || null;
+      }
+      return null;
     }
 
     function hasCurrentUserDrawn() {
@@ -709,14 +716,12 @@
       const myIdx = currentPlayers.findIndex((p) => p.deviceId === myDeviceId);
       const nameOwnerIdx = currentPlayers.findIndex((p) => p.name.trim().toLowerCase() === normalized);
 
-      // 唔可以用同一個名，亦唔可以透過轉名覆蓋／更改其他人嘅詞語
       if (nameOwnerIdx >= 0 && nameOwnerIdx !== myIdx) {
         return { error: "DUPLICATE_NAME" };
       }
 
       const nextPlayers = [...currentPlayers];
       if (myIdx >= 0) {
-        // 只更新自己嗰條記錄嘅名字同三個詞語，絕對唔會改到其他人
         nextPlayers[myIdx] = {
           ...nextPlayers[myIdx],
           name,
@@ -846,11 +851,32 @@
       showToast(`大配對完成（${state.players.length} 人）！每人只可以抽一次～`);
     });
 
-    function getAvailableReceivers(playersList, drawnMap, excludePlayerId) {
+    // 嚴格排除抽獎者本人（以 id 同 name 雙重比對），絕對唔會抽中自己
+    function isSelfPlayer(candidate, selfPlayer) {
+      if (!candidate || !selfPlayer) return false;
+      if (candidate.id && selfPlayer.id && candidate.id === selfPlayer.id) return true;
+      const cName = (candidate.name || "").trim().toLowerCase();
+      const sName = (selfPlayer.name || "").trim().toLowerCase();
+      return !!(cName && sName && cName === sName);
+    }
+
+    function pickReceiverWithoutSelf(playersList, drawnMap, pairingsMap, selfPlayer) {
       const drawn = drawnMap || {};
-      const valid = (playersList || []).filter((p) => !drawn[p.id] && p.id !== excludePlayerId);
-      if (valid.length > 0) return valid;
-      return (playersList || []).filter((p) => !drawn[p.id]);
+      const pairings = pairingsMap || {};
+
+      if (selfPlayer && selfPlayer.id && pairings[selfPlayer.id]) {
+        const pairedId = pairings[selfPlayer.id];
+        const pairedCandidate = (playersList || []).find((p) => p.id === pairedId);
+        if (pairedCandidate && !drawn[pairedCandidate.id] && !isSelfPlayer(pairedCandidate, selfPlayer)) {
+          return pairedCandidate;
+        }
+      }
+
+      const candidates = (playersList || []).filter(
+        (p) => !drawn[p.id] && !isSelfPlayer(p, selfPlayer)
+      );
+      if (candidates.length === 0) return null;
+      return candidates[Math.floor(Math.random() * candidates.length)];
     }
 
     function getNextUnrevealedGiver(playersList, pairingsMap, revealedMap, pickedReceiverId) {
@@ -864,16 +890,15 @@
     }
 
     async function claimUniqueReceiver() {
-      const myPlayer = getMyPlayer();
+      const myPlayer = getMyPlayer(state.players);
       const myPlayerId = myPlayer ? myPlayer.id : "";
 
       if (!cloudEnabled || !db) {
         if (hasCurrentUserDrawn()) {
           return { error: "ALREADY_DRAWN" };
         }
-        const available = getAvailableReceivers(state.players, state.drawnRecipients, myPlayerId);
-        if (available.length === 0) return null;
-        const picked = available[Math.floor(Math.random() * available.length)];
+        const picked = pickReceiverWithoutSelf(state.players, state.drawnRecipients, state.pairings, myPlayer);
+        if (!picked) return null;
         const giver = getNextUnrevealedGiver(state.players, state.pairings, state.revealedBy, picked.id);
 
         state.drawnRecipients = { ...(state.drawnRecipients || {}), [picked.id]: true };
@@ -900,17 +925,15 @@
         const byDeviceMap = data.drawnByDevice && typeof data.drawnByDevice === "object" ? { ...data.drawnByDevice } : {};
         const byPlayerMap = data.drawnByPlayer && typeof data.drawnByPlayer === "object" ? { ...data.drawnByPlayer } : {};
 
-        const txPlayer = playersList.find((p) => p.deviceId === myDeviceId) || null;
+        const txPlayer = getMyPlayer(playersList);
         const txPlayerId = txPlayer ? txPlayer.id : myPlayerId;
 
         if (byDeviceMap[myDeviceId] || (txPlayerId && byPlayerMap[txPlayerId])) {
           return { error: "ALREADY_DRAWN" };
         }
 
-        const available = getAvailableReceivers(playersList, drawnMap, txPlayerId);
-        if (available.length === 0) return null;
-
-        const picked = available[Math.floor(Math.random() * available.length)];
+        const picked = pickReceiverWithoutSelf(playersList, drawnMap, pairingsMap, txPlayer);
+        if (!picked) return null;
         const giver = getNextUnrevealedGiver(playersList, pairingsMap, revealedMap, picked.id);
 
         drawnMap[picked.id] = true;
@@ -934,7 +957,6 @@
       });
     }
 
-    // 唔會顯示「邊個已經被抽中」，只顯示全部參加者名牌同目前滾動高亮
     function renderRouletteCandidates(allPlayers, activeId) {
       slotCandidatesStrip.innerHTML = (allPlayers || [])
         .map((p) => {
@@ -956,10 +978,12 @@
         return;
       }
 
-      const me = getMyPlayer();
-      const available = getAvailableReceivers(state.players, state.drawnRecipients, me ? me.id : "");
-      if (available.length === 0 || state.players.length === 0) {
-        showToast("全部送禮任務已經抽晒啦！");
+      const me = getMyPlayer(state.players);
+      const previewAvailable = (state.players || []).filter(
+        (p) => !(state.drawnRecipients || {})[p.id] && !isSelfPlayer(p, me)
+      );
+      if (previewAvailable.length === 0 || state.players.length < 2) {
+        showToast("暫時未有其他可抽對象，請等齊人或重開配對！");
         return;
       }
 
@@ -983,7 +1007,7 @@
       const claimed = await claimPromise;
       if (!claimed || claimed.error === "ALREADY_DRAWN") {
         isSpinning = false;
-        showToast(claimed && claimed.error === "ALREADY_DRAWN" ? "每個人只可以抽一次，你已經抽過啦！" : "啱啱已經抽晒啦！");
+        showToast(claimed && claimed.error === "ALREADY_DRAWN" ? "每個人只可以抽一次，你已經抽過啦！" : "暫時未有可抽對象！");
         updateSpinButtonState();
         return;
       }
@@ -1040,8 +1064,10 @@
       const pairedCount = Object.keys(state.pairings).length;
       const isPaired = pairedCount >= 2 && pairedCount === state.players.length;
       const alreadyDrawn = hasCurrentUserDrawn();
-      const me = getMyPlayer();
-      const available = getAvailableReceivers(state.players, state.drawnRecipients, me ? me.id : "");
+      const me = getMyPlayer(state.players);
+      const available = (state.players || []).filter(
+        (p) => !(state.drawnRecipients || {})[p.id] && !isSelfPlayer(p, me)
+      );
 
       spinDrawBtn.disabled = isSpinning || !isPaired || alreadyDrawn || available.length === 0;
 
@@ -1053,7 +1079,7 @@
         if (!isPaired) {
           drawQueueHint.textContent = "等齊人並由房主完成大配對後，每人可撳掣抽一次。";
         } else if (available.length > 0) {
-          drawQueueHint.textContent = `配對已就緒！每人只可以抽一次（仲有 ${available.length} 個名額）。`;
+          drawQueueHint.textContent = `配對已就緒！每人限抽一次，唔會抽中自己（仲有 ${available.length} 個可抽對象）。`;
         } else {
           drawQueueHint.textContent = "🎉 所有送禮任務都已經抽晒！";
         }
@@ -1138,7 +1164,7 @@
     }
 
     function syncMyProfileForm() {
-      const me = getMyPlayer();
+      const me = getMyPlayer(state.players);
       if (me) {
         myProfileNotice.classList.remove("hidden");
         myRegisteredName.textContent = me.name;
@@ -1184,10 +1210,11 @@
         return;
       }
 
+      const me = getMyPlayer(state.players);
       const canReveal = isHost() && showWordsInList;
       playerList.innerHTML = state.players
         .map((p) => {
-          const isMe = p.deviceId === myDeviceId;
+          const isMe = !!(me && p.id === me.id) || p.deviceId === myDeviceId;
           const tagsHtml = canReveal
             ? p.words
                 .map((w) => `<span class="text-xs px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-200 border border-amber-400/25">#${escapeHtml(w)}</span>`)
@@ -1218,7 +1245,7 @@
       renderPlayerList();
 
       if (!isSpinning && hasCurrentUserDrawn() && state.players.length > 0) {
-        const me = getMyPlayer();
+        const me = getMyPlayer(state.players);
         const savedTargetId =
           (state.drawnByDevice && state.drawnByDevice[myDeviceId]) ||
           (me && state.drawnByPlayer && state.drawnByPlayer[me.id]) ||
