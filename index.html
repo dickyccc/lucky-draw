@@ -224,6 +224,17 @@
               </div>
             </div>
 
+            <!-- 顯示所有可能抽中嘅名單（包括已抽中但實際唔會再抽中） -->
+            <div class="space-y-2">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span>🎲 所有抽中可能性（已抽中只作顯示，唔會再抽中）</span>
+                <span id="poolCountBadge" class="text-amber-300/90">0 位顯示</span>
+              </div>
+              <div id="allPossibilitiesList" class="flex flex-wrap gap-1.5">
+                <span class="text-xs text-slate-500">未有參加者名單</span>
+              </div>
+            </div>
+
             <div id="resultBox" class="hidden pop-in rounded-2xl bg-gradient-to-br from-emerald-950/90 via-slate-900 to-rose-950/70 border border-amber-400/40 p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300">
@@ -250,16 +261,6 @@
                 </button>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl">
-          <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-base text-white">🎄 抽任務進度</h3>
-            <span id="revealedProgress" class="text-xs text-slate-400">0 / 0 份已抽</span>
-          </div>
-          <div id="progressGrid" class="flex flex-wrap gap-2">
-            <span class="text-xs text-slate-400">完成大配對後，大家可以逐個撳掣抽送禮任務。</span>
           </div>
         </section>
       </div>
@@ -370,13 +371,13 @@
     const spinDrawBtn = document.getElementById("spinDrawBtn");
     const slotTargetLabel = document.getElementById("slotTargetLabel");
     const slotWordsPreview = document.getElementById("slotWordsPreview");
+    const allPossibilitiesList = document.getElementById("allPossibilitiesList");
+    const poolCountBadge = document.getElementById("poolCountBadge");
     const resultBox = document.getElementById("resultBox");
     const assignedRecipient = document.getElementById("assignedRecipient");
     const assignedWords = document.getElementById("assignedWords");
     const hideResultBtn = document.getElementById("hideResultBtn");
     const copyMissionBtn = document.getElementById("copyMissionBtn");
-    const progressGrid = document.getElementById("progressGrid");
-    const revealedProgress = document.getElementById("revealedProgress");
     const toggleWordsBtn = document.getElementById("toggleWordsBtn");
     const resetRoomBtn = document.getElementById("resetRoomBtn");
     const newRoomBtn = document.getElementById("newRoomBtn");
@@ -715,7 +716,6 @@
       word3Input.value = "";
     });
 
-    // 單數或雙數人數均產生無自環錯排環，保證每人送一份、收一份、唔抽中自己
     function generateDerangement(players) {
       const n = players.length;
       if (n < 2) return null;
@@ -752,6 +752,7 @@
       showToast(`大配對完成（${state.players.length} 人）！每次抽都會係唔同人～`);
     });
 
+    // 實際可抽中池：只包含尚未被抽中嘅人（已抽中嘅只作顯示，不會抽中）
     function getAvailableReceivers(playersList, drawnMap) {
       const drawn = drawnMap || {};
       return (playersList || []).filter((p) => !drawn[p.id]);
@@ -814,8 +815,8 @@
 
     spinDrawBtn.addEventListener("click", async () => {
       if (isSpinning) return;
-      const preAvailable = getAvailableReceivers(state.players, state.drawnRecipients);
-      if (preAvailable.length === 0) {
+      const available = getAvailableReceivers(state.players, state.drawnRecipients);
+      if (available.length === 0 || state.players.length === 0) {
         showToast("全部送禮任務已經抽晒啦！");
         return;
       }
@@ -826,10 +827,11 @@
 
       const claimPromise = claimUniqueReceiver();
 
-      const pool = preAvailable.length > 1 ? preAvailable : state.players;
+      // 滾動期間顯示所有可能性（包括已抽中者），但最終 claimUniqueReceiver 只會喺 available（未抽中）入面揀
+      const displayPool = state.players;
       const totalTicks = 22;
       for (let i = 0; i < totalTicks; i++) {
-        const temp = pool[i % pool.length];
+        const temp = displayPool[i % displayPool.length];
         slotTargetLabel.textContent = `抽緊：${temp.name} ...`;
         slotWordsPreview.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300">🔒 詞語保密中（抽中先解鎖）</span>`;
         playTick();
@@ -881,6 +883,26 @@
       navigator.clipboard?.writeText(currentMissionText);
       showToast("已複製任務備忘！");
     });
+
+    // 只顯示所有可能性（全部參加者），但已抽中者不會再被抽中
+    function renderAllPossibilities() {
+      const drawnMap = state.drawnRecipients || {};
+      poolCountBadge.textContent = `${state.players.length} 位顯示`;
+      if (state.players.length === 0) {
+        allPossibilitiesList.innerHTML = `<span class="text-xs text-slate-500">未有參加者名單</span>`;
+        return;
+      }
+      allPossibilitiesList.innerHTML = state.players
+        .map((p) => {
+          const alreadyDrawn = !!drawnMap[p.id];
+          return `<span class="text-xs px-2.5 py-1 rounded-full border ${
+            alreadyDrawn
+              ? "bg-slate-900/60 text-slate-400 border-white/10 line-through"
+              : "bg-slate-900/80 text-amber-200 border-amber-400/25"
+          }">🎁 ${escapeHtml(p.name)}</span>`;
+        })
+        .join("");
+    }
 
     function updateSpinButtonState() {
       const pairedCount = Object.keys(state.pairings).length;
@@ -1023,6 +1045,7 @@
 
       updateHostControls(isPaired);
       renderPlayerList();
+      renderAllPossibilities();
 
       startPairingBtn.disabled = state.players.length < 2;
       if (isPaired) {
@@ -1033,24 +1056,6 @@
       } else {
         pairStatusBadge.textContent = state.players.length >= 2 ? "可以開始配對" : "等緊更多人入房";
         pairStatusBadge.className = "text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-white/10";
-      }
-
-      const drawnMap = state.drawnRecipients || {};
-      const drawnCount = Object.values(drawnMap).filter(Boolean).length;
-      revealedProgress.textContent = `${drawnCount} / ${state.players.length} 份已抽`;
-      if (state.players.length === 0) {
-        progressGrid.innerHTML = `<span class="text-xs text-slate-400">完成大配對後，大家可以逐個撳掣抽送禮任務。</span>`;
-      } else {
-        progressGrid.innerHTML = state.players
-          .map((p) => {
-            const done = !!drawnMap[p.id];
-            return `<span class="text-xs px-3 py-1 rounded-full border ${
-              done
-                ? "bg-emerald-500/15 text-emerald-300 border-emerald-400/30"
-                : "bg-slate-900/70 text-slate-400 border-white/10"
-            }">${escapeHtml(p.name)} ${done ? "✓" : "⏳"}</span>`;
-          })
-          .join("");
       }
 
       updateSpinButtonState();
