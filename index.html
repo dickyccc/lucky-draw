@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lucky Draw — 交換禮物大配對</title>
+  <title>Lucky Draw — 聖誕交換禮物大配對</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,7 +11,10 @@
   <style>
     body {
       font-family: 'Noto Sans HK', -apple-system, BlinkMacSystemFont, sans-serif;
-      background: radial-gradient(circle at top, #1b3b2b 0%, #090d16 55%, #05070d 100%);
+      background:
+        radial-gradient(circle at 15% 10%, rgba(225, 29, 72, 0.22), transparent 40%),
+        radial-gradient(circle at 85% 12%, rgba(16, 185, 129, 0.22), transparent 42%),
+        radial-gradient(circle at top, #183a2a 0%, #090e18 58%, #05070e 100%);
       color: #f8fafc;
       min-height: 100vh;
     }
@@ -19,9 +22,24 @@
       font-family: 'Space Grotesk', 'Noto Sans HK', sans-serif;
     }
     .glass {
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.74);
       backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 255, 255, 0.09);
+      border: 1px solid rgba(251, 191, 36, 0.16);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .xmas-garland {
+      background: repeating-linear-gradient(
+        90deg,
+        #ef4444 0px,
+        #ef4444 14px,
+        #f8fafc 14px,
+        #f8fafc 24px,
+        #10b981 24px,
+        #10b981 38px,
+        #f8fafc 38px,
+        #f8fafc 48px
+      );
+      height: 5px;
     }
     .slot-window {
       mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
@@ -42,15 +60,19 @@
   <canvas id="snowCanvas" class="fixed inset-0 pointer-events-none z-10"></canvas>
   <canvas id="confettiCanvas" class="fixed inset-0 pointer-events-none z-50"></canvas>
 
-  <header class="sticky top-0 z-30 glass border-b border-white/10">
+  <header class="sticky top-0 z-30 glass border-b border-amber-300/20">
+    <div class="xmas-garland w-full opacity-90"></div>
     <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-rose-500 via-amber-400 to-emerald-500 flex items-center justify-center text-xl shadow-lg shadow-rose-500/20">
-          🎁
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-rose-600 via-amber-400 to-emerald-600 flex items-center justify-center text-xl shadow-lg shadow-rose-500/25 border border-amber-200/30">
+          🎄
         </div>
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-display font-bold text-lg sm:text-xl tracking-tight text-white">Lucky Draw</h1>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-400/30">
+              🎅 Merry Christmas
+            </span>
             <span id="syncBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">
               ☁️ 雲端連線中
             </span>
@@ -58,7 +80,7 @@
               👑 你係房主
             </span>
           </div>
-          <p class="text-xs text-slate-400">交換禮物願望詞語大配對</p>
+          <p class="text-xs text-slate-300">❄️ 聖誕交換禮物願望詞語大配對 🔔</p>
         </div>
       </div>
 
@@ -66,11 +88,11 @@
         <button id="toggleSnowBtn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/30 text-sky-200 text-xs sm:text-sm transition cursor-pointer">
           ❄️ 落雪中
         </button>
-        <button id="roomCodeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-white/10 text-xs sm:text-sm font-mono font-bold text-amber-300 transition cursor-pointer" title="撳入去轉房號">
+        <button id="roomCodeBtn" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-amber-300/20 text-xs sm:text-sm font-mono font-bold text-amber-300 transition cursor-pointer" title="撳入去轉房號">
           房號：<span id="roomCodeText">----</span>
         </button>
         <button id="newRoomBtn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-xs sm:text-sm font-bold transition cursor-pointer">
-          ➕ 開新房間
+          🎄 開新房間
         </button>
         <button id="copyLinkBtn" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs sm:text-sm shadow-md shadow-amber-400/20 transition cursor-pointer">
           🔗 複製邀請 Link
@@ -87,19 +109,30 @@
   </header>
 
   <main class="relative z-20 max-w-6xl mx-auto px-4 py-6 space-y-6">
+    <!-- 聖誕派對裝飾橫幅 -->
+    <section class="glass rounded-2xl px-4 py-3 border border-amber-300/25 bg-gradient-to-r from-rose-950/50 via-slate-900/80 to-emerald-950/50 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 font-medium text-amber-200">
+        <span>🦌</span>
+        <span>🔔 聖誕交換禮物派對進行中 — 單數定雙數人數都唔會重覆！</span>
+      </div>
+      <div class="text-emerald-300 font-medium">
+        🎄 祝大家聖誕快樂 🎁
+      </div>
+    </section>
+
     <!-- 步驟進度條 -->
     <section class="grid grid-cols-1 md:grid-cols-2 gap-3">
       <div id="step1Card" class="glass rounded-2xl p-4 border-2 border-amber-400/60 flex items-center gap-3.5">
         <div class="w-9 h-9 rounded-full bg-amber-400 text-slate-950 font-black flex items-center justify-center shrink-0">1</div>
         <div>
-          <div class="font-bold text-sm sm:text-base text-white">第一步：各自填寫想要禮物嘅三個詞語</div>
+          <div class="font-bold text-sm sm:text-base text-white">🎅 第一步：各自填寫想要禮物嘅三個詞語</div>
           <div class="text-xs text-slate-300">Send 條 Link 畀朋友入房，每人打名同三個心水詞語</div>
         </div>
       </div>
       <div id="step2Card" class="glass rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 opacity-85">
         <div class="w-9 h-9 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 font-black flex items-center justify-center shrink-0">2</div>
         <div>
-          <div class="font-bold text-sm sm:text-base text-white">第二步：房主大配對＋撳掣抽送禮任務</div>
+          <div class="font-bold text-sm sm:text-base text-white">🎁 第二步：房主大配對＋撳掣抽送禮任務</div>
           <div class="text-xs text-slate-300">齊人後由房主撳配對，再逐個撳轉盤隨機抽唔同對象！</div>
         </div>
       </div>
@@ -109,10 +142,8 @@
       <div class="lg:col-span-5 space-y-6">
         <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl">
           <div class="flex items-center justify-between gap-2 mb-4">
-            <h2 class="font-bold text-lg text-white">🎁 我想收咩聖誕禮物？（三個詞語）</h2>
-            <button id="randomIdeaBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/30 transition cursor-pointer">
-              🎲 隨機靈感
-            </button>
+            <h2 class="font-bold text-lg text-white">🎄 我想收咩聖誕禮物？（三個詞語）</h2>
+            <span class="text-lg">🧦</span>
           </div>
 
           <form id="wishForm" class="space-y-4">
@@ -124,36 +155,31 @@
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
-                <label for="word1Input" class="block text-xs font-medium text-amber-300 mb-1">詞語 1</label>
+                <label for="word1Input" class="block text-xs font-medium text-amber-300 mb-1">✨ 詞語 1</label>
                 <input id="word1Input" type="text" maxlength="14" required placeholder="例如：實用"
                   class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-sm" />
               </div>
               <div>
-                <label for="word2Input" class="block text-xs font-medium text-rose-300 mb-1">詞語 2</label>
+                <label for="word2Input" class="block text-xs font-medium text-rose-300 mb-1">❤️ 詞語 2</label>
                 <input id="word2Input" type="text" maxlength="14" required placeholder="例如：保暖"
                   class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-rose-400 text-sm" />
               </div>
               <div>
-                <label for="word3Input" class="block text-xs font-medium text-emerald-300 mb-1">詞語 3</label>
+                <label for="word3Input" class="block text-xs font-medium text-emerald-300 mb-1">🎄 詞語 3</label>
                 <input id="word3Input" type="text" maxlength="14" required placeholder="例如：搞笑"
                   class="w-full px-3 py-2 rounded-xl bg-slate-900/80 border border-white/15 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400 text-sm" />
               </div>
             </div>
 
-            <div>
-              <div class="text-[11px] text-slate-400 mb-1.5">撳一下快填落空位：</div>
-              <div id="quickChips" class="flex flex-wrap gap-1.5"></div>
-            </div>
-
-            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-400 hover:brightness-105 text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-rose-500/20 transition cursor-pointer">
-              🚀 交低我嘅三個禮物詞語
+            <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-rose-500 via-amber-400 to-emerald-500 hover:brightness-105 text-slate-950 font-black text-sm sm:text-base shadow-lg shadow-rose-500/20 transition cursor-pointer">
+              🎅 交低我嘅三個聖誕願望詞語
             </button>
           </form>
         </section>
 
         <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-base text-white">👥 房內已報到名單（<span id="playerCount">0</span> 人）</h3>
+            <h3 class="font-bold text-base text-white">⛄ 房內已報到名單（<span id="playerCount">0</span> 人）</h3>
             <span id="pairStatusBadge" class="text-xs px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-white/10">
               未開始配對
             </span>
@@ -168,8 +194,8 @@
         <section class="glass rounded-3xl p-5 sm:p-7 shadow-xl">
           <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
-              <h2 class="font-bold text-lg sm:text-xl text-white">🎰 抽自己要買嘅禮物對象同詞語</h2>
-              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">最少要 2 個人先可以配對，保證唔重覆、抽中先解鎖詞語！</p>
+              <h2 class="font-bold text-lg sm:text-xl text-white">🎰 抽自己要買嘅聖誕禮物對象同詞語</h2>
+              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">最少要 2 個人先可以配對，單數或雙數人數都保證唔重覆！</p>
             </div>
             <button id="startPairingBtn" type="button" class="hidden px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 transition cursor-pointer">
               ✨ 齊人！開始大配對
@@ -179,19 +205,19 @@
             </span>
           </div>
 
-          <div class="bg-slate-950/75 border border-white/10 rounded-3xl p-5 sm:p-6 space-y-5">
+          <div class="bg-slate-950/75 border border-amber-300/15 rounded-3xl p-5 sm:p-6 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div id="drawQueueHint" class="text-xs sm:text-sm text-slate-300">
                 完成大配對後，直接撳右邊掣就可以隨機抽一份送禮任務。
               </div>
               <button id="spinDrawBtn" type="button" disabled class="shrink-0 py-2.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm transition cursor-pointer disabled:cursor-not-allowed">
-                🎡 撳掣抽任務！
+                🔔 撳掣抽任務！
               </button>
             </div>
 
             <div class="slot-window h-28 rounded-2xl bg-slate-900/90 border border-white/10 flex flex-col items-center justify-center px-4 text-center relative overflow-hidden">
               <div id="slotTargetLabel" class="font-display text-2xl sm:text-3xl font-black text-amber-300 tracking-wide">
-                等緊你撳掣抽獎...
+                🎄 等緊你撳掣抽獎...
               </div>
               <div id="slotWordsPreview" class="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
                 <span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>
@@ -201,7 +227,7 @@
             <div id="resultBox" class="hidden pop-in rounded-2xl bg-gradient-to-br from-emerald-950/90 via-slate-900 to-rose-950/70 border border-amber-400/40 p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300">
-                  🎯 你的送禮任務
+                  🎁 你的聖誕送禮任務
                 </span>
                 <button id="hideResultBtn" type="button" class="text-xs px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition cursor-pointer">
                   🙈 收埋結果防偷睇
@@ -209,7 +235,7 @@
               </div>
 
               <div>
-                <div class="text-xs text-slate-400">你要買禮物送畀：</div>
+                <div class="text-xs text-slate-400">你要買聖誕禮物送畀：</div>
                 <div id="assignedRecipient" class="text-2xl sm:text-3xl font-black text-white mt-0.5">---</div>
               </div>
 
@@ -229,7 +255,7 @@
 
         <section class="glass rounded-3xl p-5 sm:p-6 shadow-xl">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="font-bold text-base text-white">📌 抽任務進度</h3>
+            <h3 class="font-bold text-base text-white">🎄 抽任務進度</h3>
             <span id="revealedProgress" class="text-xs text-slate-400">0 / 0 份已抽</span>
           </div>
           <div id="progressGrid" class="flex flex-wrap gap-2">
@@ -273,16 +299,6 @@
       cloudEnabled = false;
     }
 
-    const QUICK_TAGS = ["實用", "保暖", "搞笑", "香噴噴", "文青", "打機必備", "甜食控", "高顏值", "減壓", "神秘"];
-    const RANDOM_SETS = [
-      ["實用", "保暖", "唔伏"],
-      ["搞笑", "浮誇", "打卡"],
-      ["香噴噴", "治癒", "睡前"],
-      ["甜食控", "邪惡", "分享裝"],
-      ["文青", "簡約", "桌面"],
-      ["打機必備", "酷炫", "爽快"]
-    ];
-
     function getDeviceId() {
       const key = "luckydraw_device_id";
       let id = "";
@@ -301,7 +317,7 @@
 
     function generateRoomCode() {
       const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-      let code = "LUCK-";
+      let code = "XMAS-";
       for (let i = 0; i < 4; i++) {
         code += chars[Math.floor(Math.random() * chars.length)];
       }
@@ -345,7 +361,6 @@
     const word1Input = document.getElementById("word1Input");
     const word2Input = document.getElementById("word2Input");
     const word3Input = document.getElementById("word3Input");
-    const quickChips = document.getElementById("quickChips");
     const playerList = document.getElementById("playerList");
     const playerCount = document.getElementById("playerCount");
     const pairStatusBadge = document.getElementById("pairStatusBadge");
@@ -372,7 +387,7 @@
       assignedRecipient.textContent = "---";
       assignedWords.innerHTML = "";
       resultBox.classList.add("hidden");
-      slotTargetLabel.textContent = "等緊你撳掣抽獎...";
+      slotTargetLabel.textContent = "🎄 等緊你撳掣抽獎...";
       slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
     }
 
@@ -585,13 +600,13 @@
     resizeCanvases();
 
     function initSnow() {
-      const count = Math.min(90, Math.floor(window.innerWidth / 14));
+      const count = Math.min(110, Math.floor(window.innerWidth / 12));
       snowflakes = Array.from({ length: count }, () => ({
         x: Math.random() * snowCanvas.width,
         y: Math.random() * snowCanvas.height,
-        r: 1.2 + Math.random() * 2.8,
-        vy: 0.5 + Math.random() * 1.3,
-        vx: (Math.random() - 0.5) * 0.5,
+        r: 1.4 + Math.random() * 3.0,
+        vy: 0.55 + Math.random() * 1.35,
+        vx: (Math.random() - 0.5) * 0.55,
         alpha: 0.35 + Math.random() * 0.55,
         phase: Math.random() * Math.PI * 2
       }));
@@ -630,7 +645,7 @@
 
     function launchConfetti() {
       const colors = ["#fbbf24", "#fb7185", "#34d399", "#38bdf8", "#f8fafc"];
-      particles = Array.from({ length: 85 }, () => ({
+      particles = Array.from({ length: 90 }, () => ({
         x: Math.random() * confettiCanvas.width,
         y: -20 - Math.random() * 100,
         w: 6 + Math.random() * 6,
@@ -666,31 +681,6 @@
       requestAnimationFrame(loop);
     }
 
-    QUICK_TAGS.forEach((tag) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = `+ ${tag}`;
-      btn.className = "text-xs px-2.5 py-1 rounded-full bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-slate-300 border border-white/10 transition cursor-pointer";
-      btn.addEventListener("click", () => {
-        const inputs = [word1Input, word2Input, word3Input];
-        const empty = inputs.find((el) => !el.value.trim());
-        if (empty) {
-          empty.value = tag;
-        } else {
-          word3Input.value = tag;
-        }
-      });
-      quickChips.appendChild(btn);
-    });
-
-    document.getElementById("randomIdeaBtn").addEventListener("click", () => {
-      const pick = RANDOM_SETS[Math.floor(Math.random() * RANDOM_SETS.length)];
-      word1Input.value = pick[0];
-      word2Input.value = pick[1];
-      word3Input.value = pick[2];
-      showToast("幫你填咗一組靈感詞語，唔啱可以自己改！");
-    });
-
     wishForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const name = playerNameInput.value.trim();
@@ -725,33 +715,18 @@
       word3Input.value = "";
     });
 
+    // 單數或雙數人數均產生無自環錯排環，保證每人送一份、收一份、唔抽中自己
     function generateDerangement(players) {
       const n = players.length;
       if (n < 2) return null;
-      for (let attempt = 0; attempt < 200; attempt++) {
-        const targets = players.map((p) => p.id);
-        for (let i = targets.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [targets[i], targets[j]] = [targets[j], targets[i]];
-        }
-        let ok = true;
-        for (let i = 0; i < n; i++) {
-          if (targets[i] === players[i].id) {
-            ok = false;
-            break;
-          }
-        }
-        if (ok) {
-          const map = {};
-          for (let i = 0; i < n; i++) {
-            map[players[i].id] = targets[i];
-          }
-          return map;
-        }
+      const shuffled = [...players];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
       }
       const map = {};
       for (let i = 0; i < n; i++) {
-        map[players[i].id] = players[(i + 1) % n].id;
+        map[shuffled[i].id] = shuffled[(i + 1) % n].id;
       }
       return map;
     }
@@ -769,12 +744,12 @@
       state.revealedBy = {};
       state.drawnRecipients = {};
       resetDrawDisplay();
-      slotTargetLabel.textContent = "大配對完成！直接撳掣抽任務！";
+      slotTargetLabel.textContent = "🎄 大配對完成！直接撳掣抽任務！";
       slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
       await persistState();
       playWinFanfare();
       launchConfetti();
-      showToast("大配對完成！每次抽都會係唔同人～");
+      showToast(`大配對完成（${state.players.length} 人）！每次抽都會係唔同人～`);
     });
 
     function getAvailableReceivers(playersList, drawnMap) {
@@ -874,7 +849,7 @@
       slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！</span>`;
 
       state.drawnRecipients = { ...(state.drawnRecipients || {}), [receiver.id]: true };
-      currentMissionText = `【Lucky Draw 交換禮物任務】送畀 ${receiver.name}，三個詞語係：${receiver.words.join("、")}`;
+      currentMissionText = `【Lucky Draw 聖誕交換禮物任務】送畀 ${receiver.name}，三個詞語係：${receiver.words.join("、")}`;
       renderResultCard(receiver);
       renderAll();
 
@@ -955,7 +930,7 @@
     });
 
     document.getElementById("roomCodeBtn").addEventListener("click", () => {
-      const input = prompt("輸入你想加入嘅房號（例如 LUCK-8888）：", roomCode);
+      const input = prompt("輸入你想加入嘅房號（例如 XMAS-8888）：", roomCode);
       if (!input) return;
       const clean = input.trim().toUpperCase();
       if (!clean) return;
