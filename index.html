@@ -113,7 +113,7 @@
     <section class="glass rounded-2xl px-4 py-3 border border-amber-300/25 bg-gradient-to-r from-rose-950/50 via-slate-900/80 to-emerald-950/50 flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm">
       <div class="flex items-center gap-2 font-medium text-amber-200">
         <span>🦌</span>
-        <span>🔔 聖誕交換禮物派對進行中 — 單數定雙數人數都唔會重覆！</span>
+        <span>🔔 聖誕交換禮物派對進行中 — 每人限抽一次，單數定雙數人數都唔會重覆！</span>
       </div>
       <div class="text-emerald-300 font-medium">
         🎄 祝大家聖誕快樂 🎁
@@ -132,8 +132,8 @@
       <div id="step2Card" class="glass rounded-2xl p-4 border border-white/10 flex items-center gap-3.5 opacity-85">
         <div class="w-9 h-9 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 font-black flex items-center justify-center shrink-0">2</div>
         <div>
-          <div class="font-bold text-sm sm:text-base text-white">🎁 第二步：房主大配對＋撳掣抽送禮任務</div>
-          <div class="text-xs text-slate-300">齊人後由房主撳配對，再逐個撳轉盤隨機抽唔同對象！</div>
+          <div class="font-bold text-sm sm:text-base text-white">🎁 第二步：房主大配對＋每人限抽一次送禮任務</div>
+          <div class="text-xs text-slate-300">齊人後由房主撳配對，每人只可以撳掣抽一次！</div>
         </div>
       </div>
     </section>
@@ -195,7 +195,7 @@
           <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
             <div>
               <h2 class="font-bold text-lg sm:text-xl text-white">🎰 抽自己要買嘅聖誕禮物對象同詞語</h2>
-              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">最少要 2 個人先可以配對，單數或雙數人數都保證唔重覆！</p>
+              <p class="text-xs sm:text-sm text-slate-300 mt-0.5">每個人只可以抽一次，單數或雙數人數都保證唔重覆！</p>
             </div>
             <button id="startPairingBtn" type="button" class="hidden px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/25 transition cursor-pointer">
               ✨ 齊人！開始大配對
@@ -208,14 +208,14 @@
           <div class="bg-slate-950/75 border border-amber-300/15 rounded-3xl p-5 sm:p-6 space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div id="drawQueueHint" class="text-xs sm:text-sm text-slate-300">
-                完成大配對後，直接撳右邊掣就可以隨機抽一份送禮任務。
+                完成大配對後，每人只可以撳掣抽一次送禮任務。
               </div>
               <button id="spinDrawBtn" type="button" disabled class="shrink-0 py-2.5 px-5 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:bg-slate-800 disabled:text-slate-500 text-slate-950 font-black text-sm transition cursor-pointer disabled:cursor-not-allowed">
-                🔔 撳掣抽任務！
+                🔔 撳掣抽任務！（限抽一次）
               </button>
             </div>
 
-            <!-- Roulette Spin 畫面：滾動期間顯示所有可能性（包括已抽中），但最終只會喺未抽中名單揀 -->
+            <!-- Roulette Spin 畫面：滾動期間及抽完停低後都保留所有候選人名牌顯示 -->
             <div class="slot-window min-h-36 rounded-2xl bg-slate-900/90 border border-white/10 flex flex-col items-center justify-center px-4 py-4 text-center relative overflow-hidden gap-2.5">
               <div id="slotTargetLabel" class="font-display text-2xl sm:text-3xl font-black text-amber-300 tracking-wide">
                 🎄 等緊你撳掣抽獎...
@@ -229,7 +229,7 @@
             <div id="resultBox" class="hidden pop-in rounded-2xl bg-gradient-to-br from-emerald-950/90 via-slate-900 to-rose-950/70 border border-amber-400/40 p-5 space-y-4">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-amber-400/20 text-amber-300">
-                  🎁 你的聖誕送禮任務
+                  🎁 你的聖誕送禮任務（已完成抽獎）
                 </span>
                 <button id="hideResultBtn" type="button" class="text-xs px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-slate-200 transition cursor-pointer">
                   🙈 收埋結果防偷睇
@@ -332,17 +332,31 @@
       players: [],
       pairings: {},
       revealedBy: {},
-      drawnRecipients: {}
+      drawnRecipients: {},
+      drawnByDevice: {},
+      drawnByPlayer: {}
     };
 
     let showWordsInList = false;
     let isSpinning = false;
     let currentMissionText = "";
+    let lastPickedId = null;
     let unsubscribeSnapshot = null;
     const channel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(`luckydraw_${roomCode}`) : null;
 
     function isHost() {
       return !!state.hostDeviceId && state.hostDeviceId === myDeviceId;
+    }
+
+    function getMyPlayer() {
+      return (state.players || []).find((p) => p.deviceId === myDeviceId) || null;
+    }
+
+    function hasCurrentUserDrawn() {
+      if (state.drawnByDevice && state.drawnByDevice[myDeviceId]) return true;
+      const me = getMyPlayer();
+      if (me && state.drawnByPlayer && state.drawnByPlayer[me.id]) return true;
+      return false;
     }
 
     const roomCodeText = document.getElementById("roomCodeText");
@@ -375,6 +389,7 @@
 
     function resetDrawDisplay() {
       currentMissionText = "";
+      lastPickedId = null;
       assignedRecipient.textContent = "---";
       assignedWords.innerHTML = "";
       resultBox.classList.add("hidden");
@@ -415,7 +430,9 @@
             players: Array.isArray(parsed.players) ? parsed.players : [],
             pairings: parsed.pairings && typeof parsed.pairings === "object" ? parsed.pairings : {},
             revealedBy: parsed.revealedBy && typeof parsed.revealedBy === "object" ? parsed.revealedBy : {},
-            drawnRecipients: parsed.drawnRecipients && typeof parsed.drawnRecipients === "object" ? parsed.drawnRecipients : {}
+            drawnRecipients: parsed.drawnRecipients && typeof parsed.drawnRecipients === "object" ? parsed.drawnRecipients : {},
+            drawnByDevice: parsed.drawnByDevice && typeof parsed.drawnByDevice === "object" ? parsed.drawnByDevice : {},
+            drawnByPlayer: parsed.drawnByPlayer && typeof parsed.drawnByPlayer === "object" ? parsed.drawnByPlayer : {}
           };
         }
       } catch (e) {}
@@ -459,7 +476,9 @@
           players: [],
           pairings: {},
           revealedBy: {},
-          drawnRecipients: {}
+          drawnRecipients: {},
+          drawnByDevice: {},
+          drawnByPlayer: {}
         };
         saveLocal();
       } else {
@@ -484,7 +503,9 @@
             players: [],
             pairings: {},
             revealedBy: {},
-            drawnRecipients: {}
+            drawnRecipients: {},
+            drawnByDevice: {},
+            drawnByPlayer: {}
           };
           await setDoc(roomRef, { ...state, updatedAt: Date.now() });
         } else {
@@ -505,7 +526,9 @@
               players: Array.isArray(data.players) ? data.players : [],
               pairings: data.pairings && typeof data.pairings === "object" ? data.pairings : {},
               revealedBy: data.revealedBy && typeof data.revealedBy === "object" ? data.revealedBy : {},
-              drawnRecipients: data.drawnRecipients && typeof data.drawnRecipients === "object" ? data.drawnRecipients : {}
+              drawnRecipients: data.drawnRecipients && typeof data.drawnRecipients === "object" ? data.drawnRecipients : {},
+              drawnByDevice: data.drawnByDevice && typeof data.drawnByDevice === "object" ? data.drawnByDevice : {},
+              drawnByPlayer: data.drawnByPlayer && typeof data.drawnByPlayer === "object" ? data.drawnByPlayer : {}
             };
             if (!isHost()) {
               showWordsInList = false;
@@ -685,7 +708,8 @@
       const entry = {
         id: existingIdx >= 0 ? state.players[existingIdx].id : `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name,
-        words: [w1, w2, w3]
+        words: [w1, w2, w3],
+        deviceId: myDeviceId
       };
 
       if (existingIdx >= 0) {
@@ -699,6 +723,8 @@
       state.pairings = {};
       state.revealedBy = {};
       state.drawnRecipients = {};
+      state.drawnByDevice = {};
+      state.drawnByPlayer = {};
       resetDrawDisplay();
 
       await persistState();
@@ -734,18 +760,22 @@
       state.pairings = generateDerangement(state.players);
       state.revealedBy = {};
       state.drawnRecipients = {};
+      state.drawnByDevice = {};
+      state.drawnByPlayer = {};
       resetDrawDisplay();
-      slotTargetLabel.textContent = "🎄 大配對完成！直接撳掣抽任務！";
+      slotTargetLabel.textContent = "🎄 大配對完成！每人限抽一次！";
       slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
       await persistState();
       playWinFanfare();
       launchConfetti();
-      showToast(`大配對完成（${state.players.length} 人）！每次抽都會係唔同人～`);
+      showToast(`大配對完成（${state.players.length} 人）！每人只可以抽一次～`);
     });
 
-    // 只會喺未抽中名單入面揀實際結果（已抽中只作 roulette spin 畫面顯示，唔會再抽中）
-    function getAvailableReceivers(playersList, drawnMap) {
+    // 只會喺未抽中名單入面揀實際結果（並排除抽獎者本人，已抽中只作 roulette spin 畫面顯示）
+    function getAvailableReceivers(playersList, drawnMap, excludePlayerId) {
       const drawn = drawnMap || {};
+      const valid = (playersList || []).filter((p) => !drawn[p.id] && p.id !== excludePlayerId);
+      if (valid.length > 0) return valid;
       return (playersList || []).filter((p) => !drawn[p.id]);
     }
 
@@ -760,12 +790,23 @@
     }
 
     async function claimUniqueReceiver() {
+      const myPlayer = getMyPlayer();
+      const myPlayerId = myPlayer ? myPlayer.id : "";
+
       if (!cloudEnabled || !db) {
-        const available = getAvailableReceivers(state.players, state.drawnRecipients);
+        if (hasCurrentUserDrawn()) {
+          return { error: "ALREADY_DRAWN" };
+        }
+        const available = getAvailableReceivers(state.players, state.drawnRecipients, myPlayerId);
         if (available.length === 0) return null;
         const picked = available[Math.floor(Math.random() * available.length)];
         const giver = getNextUnrevealedGiver(state.players, state.pairings, state.revealedBy, picked.id);
+
         state.drawnRecipients = { ...(state.drawnRecipients || {}), [picked.id]: true };
+        state.drawnByDevice = { ...(state.drawnByDevice || {}), [myDeviceId]: picked.id };
+        if (myPlayerId) {
+          state.drawnByPlayer = { ...(state.drawnByPlayer || {}), [myPlayerId]: picked.id };
+        }
         if (giver) {
           state.revealedBy = { ...(state.revealedBy || {}), [giver.id]: true };
         }
@@ -782,14 +823,27 @@
         const drawnMap = data.drawnRecipients && typeof data.drawnRecipients === "object" ? { ...data.drawnRecipients } : {};
         const revealedMap = data.revealedBy && typeof data.revealedBy === "object" ? { ...data.revealedBy } : {};
         const pairingsMap = data.pairings && typeof data.pairings === "object" ? data.pairings : {};
+        const byDeviceMap = data.drawnByDevice && typeof data.drawnByDevice === "object" ? { ...data.drawnByDevice } : {};
+        const byPlayerMap = data.drawnByPlayer && typeof data.drawnByPlayer === "object" ? { ...data.drawnByPlayer } : {};
 
-        const available = getAvailableReceivers(playersList, drawnMap);
+        const txPlayer = playersList.find((p) => p.deviceId === myDeviceId) || null;
+        const txPlayerId = txPlayer ? txPlayer.id : myPlayerId;
+
+        if (byDeviceMap[myDeviceId] || (txPlayerId && byPlayerMap[txPlayerId])) {
+          return { error: "ALREADY_DRAWN" };
+        }
+
+        const available = getAvailableReceivers(playersList, drawnMap, txPlayerId);
         if (available.length === 0) return null;
 
         const picked = available[Math.floor(Math.random() * available.length)];
         const giver = getNextUnrevealedGiver(playersList, pairingsMap, revealedMap, picked.id);
 
         drawnMap[picked.id] = true;
+        byDeviceMap[myDeviceId] = picked.id;
+        if (txPlayerId) {
+          byPlayerMap[txPlayerId] = picked.id;
+        }
         if (giver) {
           revealedMap[giver.id] = true;
         }
@@ -797,6 +851,8 @@
         transaction.update(roomRef, {
           drawnRecipients: drawnMap,
           revealedBy: revealedMap,
+          drawnByDevice: byDeviceMap,
+          drawnByPlayer: byPlayerMap,
           updatedAt: Date.now()
         });
 
@@ -823,7 +879,14 @@
 
     spinDrawBtn.addEventListener("click", async () => {
       if (isSpinning) return;
-      const available = getAvailableReceivers(state.players, state.drawnRecipients);
+      if (hasCurrentUserDrawn()) {
+        showToast("每個人只可以抽一次喎，你已經抽過啦！");
+        updateSpinButtonState();
+        return;
+      }
+
+      const me = getMyPlayer();
+      const available = getAvailableReceivers(state.players, state.drawnRecipients, me ? me.id : "");
       if (available.length === 0 || state.players.length === 0) {
         showToast("全部送禮任務已經抽晒啦！");
         return;
@@ -849,19 +912,26 @@
       }
 
       const claimed = await claimPromise;
-      if (!claimed) {
+      if (!claimed || claimed.error === "ALREADY_DRAWN") {
         isSpinning = false;
-        showToast("啱啱已經抽晒啦！");
+        showToast(claimed && claimed.error === "ALREADY_DRAWN" ? "每個人只可以抽一次，你已經抽過啦！" : "啱啱已經抽晒啦！");
         updateSpinButtonState();
         return;
       }
 
       const receiver = state.players.find((p) => p.id === claimed.id) || claimed;
-      slotTargetLabel.textContent = `🎉 要送畀：${receiver.name}`;
-      slotCandidatesStrip.innerHTML = "";
-      slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！</span>`;
-
+      lastPickedId = receiver.id;
       state.drawnRecipients = { ...(state.drawnRecipients || {}), [receiver.id]: true };
+      state.drawnByDevice = { ...(state.drawnByDevice || {}), [myDeviceId]: receiver.id };
+      if (me) {
+        state.drawnByPlayer = { ...(state.drawnByPlayer || {}), [me.id]: receiver.id };
+      }
+
+      slotTargetLabel.textContent = `🎉 要送畀：${receiver.name}`;
+      // 抽完停低之後，保留轉盤入面嘅所有候選人名牌顯示
+      renderRouletteCandidates(state.players, state.drawnRecipients, receiver.id);
+      slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！（你已完成唯一一次抽獎）</span>`;
+
       currentMissionText = `【Lucky Draw 聖誕交換禮物任務】送畀 ${receiver.name}，三個詞語係：${receiver.words.join("、")}`;
       renderResultCard(receiver);
       renderAll();
@@ -886,8 +956,10 @@
     hideResultBtn.addEventListener("click", () => {
       resultBox.classList.add("hidden");
       slotTargetLabel.textContent = "已收埋結果，防偷睇 🛡️";
-      slotCandidatesStrip.innerHTML = "";
-      slotWordsPreview.innerHTML = `<span>可以繼續撳掣抽下一份，或者複製備忘</span>`;
+      if (state.players.length > 0 && lastPickedId) {
+        renderRouletteCandidates(state.players, state.drawnRecipients, null);
+      }
+      slotWordsPreview.innerHTML = `<span>你已完成抽獎（每人限抽一次），可以複製備忘</span>`;
     });
 
     copyMissionBtn.addEventListener("click", () => {
@@ -899,14 +971,24 @@
     function updateSpinButtonState() {
       const pairedCount = Object.keys(state.pairings).length;
       const isPaired = pairedCount >= 2 && pairedCount === state.players.length;
-      const available = getAvailableReceivers(state.players, state.drawnRecipients);
-      spinDrawBtn.disabled = isSpinning || !isPaired || available.length === 0;
-      if (!isPaired) {
-        drawQueueHint.textContent = "等齊人並由房主完成大配對後，就可以撳掣抽任務。";
-      } else if (available.length > 0) {
-        drawQueueHint.textContent = `配對已就緒！仲有 ${available.length} 位未抽對象，每次隨機抽唔同人！`;
+      const alreadyDrawn = hasCurrentUserDrawn();
+      const me = getMyPlayer();
+      const available = getAvailableReceivers(state.players, state.drawnRecipients, me ? me.id : "");
+
+      spinDrawBtn.disabled = isSpinning || !isPaired || alreadyDrawn || available.length === 0;
+
+      if (alreadyDrawn) {
+        spinDrawBtn.textContent = "✅ 你已抽過（限抽一次）";
+        drawQueueHint.textContent = "✅ 你已經完成抽獎啦！每個人只可以抽一次。";
       } else {
-        drawQueueHint.textContent = "🎉 所有送禮任務都已經抽晒！";
+        spinDrawBtn.textContent = "🔔 撳掣抽任務！（限抽一次）";
+        if (!isPaired) {
+          drawQueueHint.textContent = "等齊人並由房主完成大配對後，每人可撳掣抽一次。";
+        } else if (available.length > 0) {
+          drawQueueHint.textContent = `配對已就緒！每人只可以抽一次（仲有 ${available.length} 個名額）。`;
+        } else {
+          drawQueueHint.textContent = "🎉 所有送禮任務都已經抽晒！";
+        }
       }
     }
 
@@ -963,7 +1045,9 @@
         players: [],
         pairings: {},
         revealedBy: {},
-        drawnRecipients: {}
+        drawnRecipients: {},
+        drawnByDevice: {},
+        drawnByPlayer: {}
       };
       showWordsInList = false;
       resetDrawDisplay();
@@ -994,7 +1078,7 @@
         startPairingBtn.classList.add("hidden");
         guestWaitPairingHint.classList.remove("hidden");
         guestWaitPairingHint.textContent = isPaired
-          ? "✅ 房主已完成配對！快啲撳掣抽任務"
+          ? "✅ 房主已完成配對！每人限抽一次"
           : "⏳ 等緊房主撳開始大配對...";
         showWordsInList = false;
       }
@@ -1037,6 +1121,30 @@
 
       updateHostControls(isPaired);
       renderPlayerList();
+
+      // 如果重整網頁後發現自己之前已經抽過，自動恢復顯示自己抽中嘅對象同候選人名牌
+      if (!isSpinning && hasCurrentUserDrawn() && state.players.length > 0) {
+        const me = getMyPlayer();
+        const savedTargetId =
+          (state.drawnByDevice && state.drawnByDevice[myDeviceId]) ||
+          (me && state.drawnByPlayer && state.drawnByPlayer[me.id]) ||
+          lastPickedId;
+        if (savedTargetId) {
+          lastPickedId = savedTargetId;
+          const savedReceiver = state.players.find((p) => p.id === savedTargetId);
+          if (savedReceiver) {
+            renderRouletteCandidates(state.players, state.drawnRecipients, savedReceiver.id);
+            if (!currentMissionText) {
+              slotTargetLabel.textContent = `🎉 要送畀：${savedReceiver.name}`;
+              slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！（你已完成唯一一次抽獎）</span>`;
+              currentMissionText = `【Lucky Draw 聖誕交換禮物任務】送畀 ${savedReceiver.name}，三個詞語係：${savedReceiver.words.join("、")}`;
+              renderResultCard(savedReceiver);
+            }
+          }
+        }
+      } else if (!isSpinning && lastPickedId && state.players.length > 0) {
+        renderRouletteCandidates(state.players, state.drawnRecipients, lastPickedId);
+      }
 
       startPairingBtn.disabled = state.players.length < 2;
       if (isPaired) {
