@@ -42,8 +42,8 @@
       height: 5px;
     }
     .slot-window {
-      mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
-      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 18%, black 82%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 15%, black 85%, transparent 100%);
     }
     @keyframes popIn {
       0% { transform: scale(0.85); opacity: 0; }
@@ -215,23 +215,14 @@
               </button>
             </div>
 
-            <div class="slot-window h-28 rounded-2xl bg-slate-900/90 border border-white/10 flex flex-col items-center justify-center px-4 text-center relative overflow-hidden">
+            <!-- Roulette Spin 畫面：滾動期間顯示所有可能性（包括已抽中），但最終只會喺未抽中名單揀 -->
+            <div class="slot-window min-h-36 rounded-2xl bg-slate-900/90 border border-white/10 flex flex-col items-center justify-center px-4 py-4 text-center relative overflow-hidden gap-2.5">
               <div id="slotTargetLabel" class="font-display text-2xl sm:text-3xl font-black text-amber-300 tracking-wide">
                 🎄 等緊你撳掣抽獎...
               </div>
-              <div id="slotWordsPreview" class="mt-2 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
+              <div id="slotCandidatesStrip" class="flex flex-wrap items-center justify-center gap-1.5 max-w-full"></div>
+              <div id="slotWordsPreview" class="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-300">
                 <span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>
-              </div>
-            </div>
-
-            <!-- 顯示所有可能抽中嘅名單（包括已抽中但實際唔會再抽中） -->
-            <div class="space-y-2">
-              <div class="flex items-center justify-between text-xs text-slate-400">
-                <span>🎲 所有抽中可能性（已抽中只作顯示，唔會再抽中）</span>
-                <span id="poolCountBadge" class="text-amber-300/90">0 位顯示</span>
-              </div>
-              <div id="allPossibilitiesList" class="flex flex-wrap gap-1.5">
-                <span class="text-xs text-slate-500">未有參加者名單</span>
               </div>
             </div>
 
@@ -370,9 +361,8 @@
     const drawQueueHint = document.getElementById("drawQueueHint");
     const spinDrawBtn = document.getElementById("spinDrawBtn");
     const slotTargetLabel = document.getElementById("slotTargetLabel");
+    const slotCandidatesStrip = document.getElementById("slotCandidatesStrip");
     const slotWordsPreview = document.getElementById("slotWordsPreview");
-    const allPossibilitiesList = document.getElementById("allPossibilitiesList");
-    const poolCountBadge = document.getElementById("poolCountBadge");
     const resultBox = document.getElementById("resultBox");
     const assignedRecipient = document.getElementById("assignedRecipient");
     const assignedWords = document.getElementById("assignedWords");
@@ -389,6 +379,7 @@
       assignedWords.innerHTML = "";
       resultBox.classList.add("hidden");
       slotTargetLabel.textContent = "🎄 等緊你撳掣抽獎...";
+      slotCandidatesStrip.innerHTML = "";
       slotWordsPreview.innerHTML = `<span>🔒 抽中先會解鎖對方三個詞語，唔會提早劇透</span>`;
     }
 
@@ -752,7 +743,7 @@
       showToast(`大配對完成（${state.players.length} 人）！每次抽都會係唔同人～`);
     });
 
-    // 實際可抽中池：只包含尚未被抽中嘅人（已抽中嘅只作顯示，不會抽中）
+    // 只會喺未抽中名單入面揀實際結果（已抽中只作 roulette spin 畫面顯示，唔會再抽中）
     function getAvailableReceivers(playersList, drawnMap) {
       const drawn = drawnMap || {};
       return (playersList || []).filter((p) => !drawn[p.id]);
@@ -813,6 +804,23 @@
       });
     }
 
+    function renderRouletteCandidates(allPlayers, drawnMap, activeId) {
+      const drawn = drawnMap || {};
+      slotCandidatesStrip.innerHTML = (allPlayers || [])
+        .map((p) => {
+          const isDrawn = !!drawn[p.id];
+          const isCurrent = p.id === activeId;
+          return `<span class="text-[11px] px-2 py-0.5 rounded-full border transition ${
+            isCurrent
+              ? "bg-amber-400 text-slate-950 border-amber-200 font-black scale-105"
+              : isDrawn
+              ? "bg-slate-800/70 text-slate-400 border-white/10"
+              : "bg-slate-900 text-amber-200 border-amber-400/25"
+          }">${escapeHtml(p.name)}</span>`;
+        })
+        .join("");
+    }
+
     spinDrawBtn.addEventListener("click", async () => {
       if (isSpinning) return;
       const available = getAvailableReceivers(state.players, state.drawnRecipients);
@@ -826,13 +834,15 @@
       resultBox.classList.add("hidden");
 
       const claimPromise = claimUniqueReceiver();
+      const drawnSnapshot = { ...(state.drawnRecipients || {}) };
 
-      // 滾動期間顯示所有可能性（包括已抽中者），但最終 claimUniqueReceiver 只會喺 available（未抽中）入面揀
-      const displayPool = state.players;
+      // Roulette spin 畫面顯示所有可能性（包括已抽中），但實際抽中只會喺 available（未抽中）入面揀
+      const roulettePool = state.players;
       const totalTicks = 22;
       for (let i = 0; i < totalTicks; i++) {
-        const temp = displayPool[i % displayPool.length];
+        const temp = roulettePool[i % roulettePool.length];
         slotTargetLabel.textContent = `抽緊：${temp.name} ...`;
+        renderRouletteCandidates(roulettePool, drawnSnapshot, temp.id);
         slotWordsPreview.innerHTML = `<span class="px-2.5 py-0.5 rounded-full bg-white/10 text-slate-300">🔒 詞語保密中（抽中先解鎖）</span>`;
         playTick();
         await new Promise((r) => setTimeout(r, 45 + i * 7));
@@ -848,6 +858,7 @@
 
       const receiver = state.players.find((p) => p.id === claimed.id) || claimed;
       slotTargetLabel.textContent = `🎉 要送畀：${receiver.name}`;
+      slotCandidatesStrip.innerHTML = "";
       slotWordsPreview.innerHTML = `<span class="text-emerald-300 font-medium">對方許願詞語已解鎖！</span>`;
 
       state.drawnRecipients = { ...(state.drawnRecipients || {}), [receiver.id]: true };
@@ -875,6 +886,7 @@
     hideResultBtn.addEventListener("click", () => {
       resultBox.classList.add("hidden");
       slotTargetLabel.textContent = "已收埋結果，防偷睇 🛡️";
+      slotCandidatesStrip.innerHTML = "";
       slotWordsPreview.innerHTML = `<span>可以繼續撳掣抽下一份，或者複製備忘</span>`;
     });
 
@@ -883,26 +895,6 @@
       navigator.clipboard?.writeText(currentMissionText);
       showToast("已複製任務備忘！");
     });
-
-    // 只顯示所有可能性（全部參加者），但已抽中者不會再被抽中
-    function renderAllPossibilities() {
-      const drawnMap = state.drawnRecipients || {};
-      poolCountBadge.textContent = `${state.players.length} 位顯示`;
-      if (state.players.length === 0) {
-        allPossibilitiesList.innerHTML = `<span class="text-xs text-slate-500">未有參加者名單</span>`;
-        return;
-      }
-      allPossibilitiesList.innerHTML = state.players
-        .map((p) => {
-          const alreadyDrawn = !!drawnMap[p.id];
-          return `<span class="text-xs px-2.5 py-1 rounded-full border ${
-            alreadyDrawn
-              ? "bg-slate-900/60 text-slate-400 border-white/10 line-through"
-              : "bg-slate-900/80 text-amber-200 border-amber-400/25"
-          }">🎁 ${escapeHtml(p.name)}</span>`;
-        })
-        .join("");
-    }
 
     function updateSpinButtonState() {
       const pairedCount = Object.keys(state.pairings).length;
@@ -1045,7 +1037,6 @@
 
       updateHostControls(isPaired);
       renderPlayerList();
-      renderAllPossibilities();
 
       startPairingBtn.disabled = state.players.length < 2;
       if (isPaired) {
